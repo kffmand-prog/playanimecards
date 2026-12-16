@@ -1,0 +1,13 @@
+{
+  "name": "playanimecards",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Anime Card Arena online game and shared lobby matchmaking server",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
