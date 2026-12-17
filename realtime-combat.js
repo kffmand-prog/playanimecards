@@ -246,7 +246,7 @@
   // Always start a clean survival run; stale playing/enemy state could skip wave-one setup.
   const finalStartBattle=window.startBattle;
   window.startBattle=function(){
-    if(pvpRoom&&pvpRoom.roomId&&active)return finalStartBattle();
+    if(pvpRoom&&pvpRoom.roomId)return finalStartBattle();
     pvpRoom=null;active=false;remote.clear();remoteShots=[];
     trainingMode=false;clearTimeout(trainingRespawnTimer);
     const modal=document.getElementById('modal');if(modal)modal.classList.remove('show');
