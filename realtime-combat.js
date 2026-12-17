@@ -138,7 +138,7 @@
   if(NativeWebSocket&&!NativeWebSocket.prototype.__acaSendWrapped){
     const nativeSend=NativeWebSocket.prototype.send;
     NativeWebSocket.prototype.send=function(raw){
-      try{const m=JSON.parse(raw);if(m.type==='queue'){m.character=card().id;m.color=card().color;m.maxHp=maxHp();raw=JSON.stringify(m);}}catch(_){}
+      try{const m=JSON.parse(raw);if(m.type==='queue'||m.type==='lobby_move'){m.name=window.acaPlayerName||m.name;m.character=card().id;m.color=card().color;m.maxHp=maxHp();raw=JSON.stringify(m);}}catch(_){}
       return nativeSend.call(this,raw);
     };
     NativeWebSocket.prototype.__acaSendWrapped=true;
@@ -157,5 +157,76 @@
       const b=document.createElement('button');b.dataset.mode='2v2';b.textContent='🛡️ 2v2 QUEUE';b.onclick=()=>joinPvpQueue('2v2');row.appendChild(b);
     }
   };
+
+// --- Training dojo, player identity, full-screen HUD and Sukuna vessels ---
+  const acaStyle=document.createElement('style');
+  acaStyle.textContent=`
+    html,body{width:100%;height:100%;margin:0;overflow:hidden}
+    body.immersive{overflow:hidden;overscroll-behavior:none}
+    #worldBattle{position:fixed;inset:0;overflow:hidden!important;touch-action:none}
+    #worldBattle #battle{position:fixed;inset:0;width:100vw;height:100dvh;min-height:0;padding:0;overflow:hidden}
+    #worldBattle #battle .layout{display:block;width:100%;height:100%;margin:0}
+    #worldBattle #battle .panel{position:absolute;inset:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:hidden}
+    #worldBattle #battle .panel>div:first-child{position:absolute;z-index:8;top:10px;left:12px;right:12px;pointer-events:none}
+    #worldBattle #battle .panel>div[style*="position:relative"]{position:absolute!important;inset:0;overflow:hidden;border-radius:0!important}
+    #worldBattle #arena{position:absolute;inset:0;width:100%;height:100%;min-height:0;max-height:none;border:0;border-radius:0}
+    #worldBattle .hud{position:absolute;z-index:8;top:54px;right:12px;width:min(230px,30vw);display:grid;grid-template-columns:1fr;margin:0;pointer-events:none}
+    #worldBattle .panel>.row.between:not(:first-child){position:absolute;z-index:8;left:12px;bottom:10px;max-width:35%;pointer-events:none}
+    #worldBattle .toast{position:absolute;z-index:8;right:12px;bottom:145px;max-width:40%;text-align:right;pointer-events:none}
+    #worldBattle #combatDock{bottom:max(10px,env(safe-area-inset-bottom));width:min(680px,calc(100% - 24px))}
+    #worldBattle #battle aside{display:none!important}
+    #acaNameGate{position:fixed;inset:0;z-index:30000;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 35%,#1a3158f5,#020611fa 72%);backdrop-filter:blur(12px)}
+    #acaNameGate.hidden{display:none}
+    #acaNameGate .acaNameCard{width:min(440px,94vw);padding:28px;border:1px solid #6bbde8;border-radius:20px;background:linear-gradient(145deg,#172440,#080e1d);box-shadow:0 20px 80px #000b;text-align:center}
+    #acaNameGate input{width:100%;margin:14px 0;padding:14px;border:1px solid #45638c;border-radius:10px;background:#070e1c;color:white;font:inherit;font-size:18px;text-align:center}
+    #acaNameGate button{width:100%;padding:13px;background:linear-gradient(110deg,#17618a,#6245a4);font-weight:900}
+    #acaNameEdit{pointer-events:auto;margin-top:8px;padding:5px 9px;font-size:11px}
+    @media(max-width:700px){#worldBattle .hud{top:50px;right:7px;width:145px}#worldBattle #combatDock{bottom:max(5px,env(safe-area-inset-bottom));width:calc(100% - 12px)}#worldBattle #skills{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}#worldBattle #combatDock .skill{min-height:36px;padding:4px;font-size:10px}#worldBattle .toast{bottom:130px;right:7px;max-width:45%}}
+  `;
+  document.head.appendChild(acaStyle);
+  window.acaPlayerName=localStorage.getItem('aca-username')||'';
+  const nameGate=document.createElement('div');nameGate.id='acaNameGate';
+  nameGate.innerHTML='<div class="acaNameCard"><div style="font-size:12px;letter-spacing:.3em;color:#78dfff;font-weight:900">ANIME CARD ARENA</div><h1 style="margin:12px 0">CHOOSE YOUR NAME</h1><p style="color:#aabbd8">This is the name other fighters will see above your character.</p><input id="acaNameInput" maxlength="18" autocomplete="nickname" placeholder="Enter username"><button id="acaNameSave">ENTER THE ARENA</button><p style="font-size:11px;color:#9aa9c9">2–18 characters · You can change it later in the lobby.</p></div>';
+  document.body.appendChild(nameGate);
+  function saveAcaName(){const v=(document.getElementById('acaNameInput').value||'').trim().replace(/[^a-zA-Z0-9 _-]/g,'').slice(0,18);if(v.length<2){document.getElementById('acaNameInput').focus();return;}window.acaPlayerName=v;localStorage.setItem('aca-username',v);nameGate.classList.add('hidden');const tag=document.getElementById('worldPlayer');if(tag)tag.textContent=v.toUpperCase();}
+  document.getElementById('acaNameSave').onclick=saveAcaName;
+  document.getElementById('acaNameInput').addEventListener('keydown',e=>{if(e.key==='Enter')saveAcaName();});
+  if(window.acaPlayerName){nameGate.classList.add('hidden');}else setTimeout(()=>document.getElementById('acaNameInput').focus(),100);
+  const lobbyPanel=document.querySelector('#worldHud .worldPanel');
+  if(lobbyPanel){const edit=document.createElement('button');edit.id='acaNameEdit';edit.textContent='EDIT USERNAME';edit.onclick=()=>{document.getElementById('acaNameInput').value=window.acaPlayerName;nameGate.classList.remove('hidden');document.getElementById('acaNameInput').focus();};lobbyPanel.appendChild(edit);}
+  const oldLobbyDraw=window.drawLobby;
+  if(oldLobbyDraw)window.drawLobby=function(t){oldLobbyDraw(t);if(window.acaPlayerName){lctx.save();lctx.fillStyle='#fff';lctx.font='bold 13px system-ui';lctx.textAlign='center';lctx.fillText(window.acaPlayerName.toUpperCase(),innerWidth/2+lobbyPos.x,innerHeight/2+lobbyPos.y-30);lctx.restore();}};
+  const oldInteract=window.interactWorld;
+  if(oldInteract)window.interactWorld=function(){oldInteract();if(worldInteract==='npc'){const actions=document.getElementById('interactActions');if(actions&&!actions.querySelector('[data-training-dojo]')){const b=document.createElement('button');b.dataset.trainingDojo='1';b.className='primary';b.textContent='🎯 TRAINING DOJO';b.onclick=()=>{closeWorldInteract();window.startTraining();};actions.appendChild(b);}}};
+  let trainingMode=false,trainingRespawnTimer=null;
+  function newTrainingBot(){return {x:Math.min(840,P.x+180),y:Math.max(50,Math.min(470,P.y)),r:23,hp:1200,max:1200,speed:0,damage:0,type:'training',cd:0,flash:0,trainingBot:true,frozen:true};}
+  window.startTraining=function(){trainingMode=true;active=false;remote.clear();remoteShots=[];showScreen('battle');playing=true;enemies=[];shots=[];summons=[];effects=[];spawned=0;waveTarget=Infinity;wave=0;P.x=W/2;P.y=H/2;P.hp=maxHp();P.energy=maxEnergy();P.ult=0;P.sukunaPossessed=false;P.sukunaFormTime=0;enemies.push(newTrainingBot());$('waveLabel').textContent='TRAINING · INFINITE RESPAWNS';say('TRAINING DOJO · Practice on the dummy. It respawns forever.');renderBattleUI();};
+  const priorDamage=window.damageEnemy;
+  if(priorDamage)window.damageEnemy=function(e,d,color){if(e&&e.trainingBot){if(e.dead)return;e.hp-=Math.max(1,d*(1+save.stats.power*.15+save.stats.magic*.1));e.flash=.12;spawnEffect(e.x,e.y,Math.max(12,d),color||'#75ddff',.22);if(e.hp<=0){e.dead=true;say('TRAINING BOT DOWN · Respawning…');clearTimeout(trainingRespawnTimer);trainingRespawnTimer=setTimeout(()=>{if(trainingMode&&playing)enemies.push(newTrainingBot());},850);}return;}return priorDamage(e,d,color);};
+  const priorUpdateForTraining=window.update;
+  window.update=function(dt){priorUpdateForTraining(dt);if(trainingMode&&playing){if(!enemies.some(e=>e.trainingBot&&!e.dead)&&!trainingRespawnTimer)trainingRespawnTimer=setTimeout(()=>{trainingRespawnTimer=null;if(trainingMode&&playing)enemies.push(newTrainingBot());},850);if(enemies.some(e=>e.trainingBot&&!e.dead))clearTimeout(trainingRespawnTimer);}};
+  const priorReturnForTraining=window.returnToLobby;
+  window.returnToLobby=function(){trainingMode=false;clearTimeout(trainingRespawnTimer);return priorReturnForTraining();};
+  const priorStartForTraining=window.startBattle;
+  window.startBattle=function(){trainingMode=false;clearTimeout(trainingRespawnTimer);return priorStartForTraining();};
+
+  const yujiVariant={id:'sukuna-yuji',name:'Sukuna · Yuji Vessel',anime:'Jujutsu Kaisen',rarity:'MYTHICAL · 100 COINS',unlockCost:100,color:'#ef6b78',glow:'#a72d42',initials:'宿',hp:118,damage:14,passive:'Yuji vessel · fast close-range pressure. Sukuna awakens only on Ultimate.',skills:[['Divergent Fist','A fast double-impact punch.',18],['Cleave','A cursed close-range cut.',24],['Black Flash','A high-speed cursed strike.',32]],ultimate:'Sukuna Awakening',toggle:'Cursed Energy',domain:'Malevolent Shrine'};
+  const megumiVariant={id:'sukuna-megumi',name:'Sukuna · Megumi Vessel',anime:'Jujutsu Kaisen',rarity:'MYTHICAL · 600 COINS',unlockCost:600,color:'#b18be8',glow:'#633a9b',initials:'宿',hp:126,damage:16,passive:'Megumi vessel · Ten Shadows, Mahoraga and Chimera Shadow Garden. Sukuna awakens only on Ultimate.',skills:[['Divine Dogs','Summon shadow hounds.',22],['Nue','Lightning strike at your target.',28],['Mahoraga','Summon the adapting shikigami.',45],['Chimera Shadow Garden','Expand Megumi’s shadow domain.',55]],ultimate:'Sukuna Possession',toggle:'Ten Shadows',domain:'Chimera Shadow Garden'};
+  if(!roster.some(c=>c.id===yujiVariant.id))roster.push(yujiVariant);
+  if(!roster.some(c=>c.id===megumiVariant.id))roster.push(megumiVariant);
+  const priorRenderCards=window.renderCards;
+  window.renderCards=function(){priorRenderCards();const target=document.getElementById('worldCards')||document.getElementById('cardGrid');if(!target)return;[yujiVariant,megumiVariant].forEach(c=>{const owned=save.owned.includes(c.id);const el=document.createElement('div');el.className='card';el.style.setProperty('--card',c.color);el.style.setProperty('--glow',c.glow);el.innerHTML='<div class="row between"><span class="rarity">'+c.rarity+'</span><span class="pill">JUJUTSU KAISEN</span></div><div class="row"><div class="portrait">宿</div><b>'+c.name+'</b></div><div class="muted" style="font-size:11px">'+c.passive+'</div><button '+(owned?'disabled':'')+'>'+(owned?'UNLOCKED · EQUIP IN ARCHIVE':'UNLOCK · '+c.unlockCost+' COINS')+'</button>';const b=el.querySelector('button');b.onclick=()=>{if(owned){save.equipped=c.id;P.hp=c.hp;P.energy=maxEnergy();P.ult=0;P.sukunaPossessed=false;renderBattleUI();say(c.name+' equipped.');}else if(save.coins>=c.unlockCost){save.coins-=c.unlockCost;save.owned.push(c.id);persist();renderCards();say(c.name+' unlocked!');}else say('You need '+c.unlockCost+' coins to unlock this vessel.');};target.appendChild(el);});};
+  const priorBattleUI=window.renderBattleUI;
+  function sukunaSkills(){return P.sukunaPossessed?[['Dismantle','Long-range invisible slashes.',18],['Furnace','A devastating fire projectile.',32],['Rush','Rush down and strike nearby foes.',25],['Mahoraga Wheel','Summon Mahoraga’s adaptation wheel.',38],['Malevolent Shrine','Sukuna’s slashing domain.',60]]:card().skills;}
+  window.renderBattleUI=function(){priorBattleUI();const c=card();if(!c.id.startsWith('sukuna-'))return;const list=sukunaSkills();$('battleCharacter').textContent='Equipped: '+c.name+(P.sukunaPossessed?' · SUKUNA AWAKENED':'');$('skills').innerHTML=list.map((sk,i)=>'<button class="skill" onclick="useSkill('+i+')"><b>'+(i+1)+' · '+sk[0]+'</b><small>'+sk[1]+'</small><small>Cost '+sk[2]+' energy</small></button>').join('')+'<button class="skill" onclick="ultimate()"><b>G · '+(P.sukunaPossessed?'AWAKENED':'SUKUNA AWAKENING')+'</b><small>'+(P.sukunaPossessed?'Possession active':'Requires full ultimate meter')+'</small></button>';$('modeLabel').textContent=P.sukunaPossessed?'SUKUNA POSSESSION · '+Math.ceil(P.sukunaFormTime)+'s':c.name.toUpperCase()+' · BASE FORM';};
+  const priorSkill=window.useSkill;
+  window.useSkill=function(i){const c=card();if(!c.id.startsWith('sukuna-'))return priorSkill(i);const list=sukunaSkills(),sk=list[i];if(!playing||!sk||P.energy<sk[2]){say('Not enough energy.');return;}P.energy-=sk[2];questTick('skills');const a=angle(P,mouse);if(P.sukunaPossessed){if(i===0)shoot(mouse.x,mouse.y,48,'#ff557d',680,9);else if(i===1)shoot(mouse.x,mouse.y,78,'#ff9b42',390,18);else if(i===2){P.x=clamp(P.x+Math.cos(a)*150,15,W-15);P.y=clamp(P.y+Math.sin(a)*150,15,H-15);enemies.filter(e=>dist(e,P)<105).forEach(e=>damageEnemy(e,55,'#ff557d'));spawnEffect(P.x,P.y,100,'#ff557d',.4);}else if(i===3){summons.push({x:P.x+35,y:P.y-25,t:16,cd:0,kind:'mahoraga'});mahWheel=1;}else domain('Malevolent Shrine','Sukuna unleashes his slashing domain.',6);}else if(c.id==='sukuna-yuji'){if(i===0){P.x=clamp(P.x+Math.cos(a)*55,15,W-15);P.y=clamp(P.y+Math.sin(a)*55,15,H-15);enemies.filter(e=>dist(e,P)<85).forEach(e=>damageEnemy(e,32,'#ff7b87'));}else if(i===1)enemies.filter(e=>dist(e,P)<145).forEach(e=>damageEnemy(e,42,'#ff557d'));else shoot(mouse.x,mouse.y,58,'#ffcbcb',540,12);}else{if(i===0){summons.push({x:P.x-8,y:P.y-20,t:10,cd:0,kind:'dog'},{x:P.x+8,y:P.y-20,t:10,cd:0,kind:'dog'});}else if(i===1){enemies.filter(e=>dist(e,mouse)<165).forEach(e=>damageEnemy(e,38,'#b7eaff'));spawnEffect(mouse.x,mouse.y,130,'#9eeaff');}else if(i===2){summons.push({x:P.x+35,y:P.y-25,t:16,cd:0,kind:'mahoraga'});mahWheel=1;}else domain('Chimera Shadow Garden','Megumi expands his shadow domain.',5);}if(active&&!(i===4&&P.sukunaPossessed)&&!(c.id==='sukuna-megumi'&&i===3))send({type:'ability',kind:'skill_'+i,x:mouse.x,y:mouse.y});say(sk[0]+' activated!');renderBattleUI();};
+  const priorUltimate=window.ultimate;
+  window.ultimate=function(){const c=card();if(!c.id.startsWith('sukuna-'))return priorUltimate();if(!playing||P.ult<100||P.sukunaPossessed){say(P.sukunaPossessed?'Sukuna is already possessing this vessel.':'Ultimate requires a full 100% meter.');return;}P.ult=0;P.sukunaPossessed=true;P.sukunaFormTime=30;P.mode=true;questTick('skills');say('SUKUNA POSSESSES THE '+(c.id==='sukuna-megumi'?'MEGUMI':'YUJI')+' VESSEL!');if(active)send({type:'ability',kind:'ultimate',x:mouse.x,y:mouse.y});renderBattleUI();};
+  const beforeSukunaUpdate=window.update;
+  window.update=function(dt){beforeSukunaUpdate(dt);if(P.sukunaPossessed&&playing){P.sukunaFormTime-=dt;if(P.sukunaFormTime<=0){P.sukunaPossessed=false;P.sukunaFormTime=0;P.mode=false;say('SUKUNA’S POSSESSION HAS ENDED.');renderBattleUI();}}};
+  const beforeSukunaDraw=window.draw;
+  window.draw=function(){beforeSukunaDraw();if(window.acaPlayerName&&playing){ctx.save();ctx.fillStyle='#fff';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(window.acaPlayerName.slice(0,18),P.x,P.y-25);ctx.restore();}};
+
   window.addEventListener('beforeunload',()=>{if(active)send({type:'leave'});});
 })();
