@@ -269,8 +269,8 @@
       const layout=battle&&battle.querySelector('.layout'),panel=battle&&battle.querySelector('.panel');
       if(layout)layout.style.setProperty('display','grid','important');
       if(panel)panel.style.setProperty('display','block','important');
-      if(arena){arena.style.setProperty('display','block','important');arena.style.setProperty('visibility','visible','important');arena.style.setProperty('width','100%','important');arena.style.setProperty('height','calc(100vh - 190px)','important');arena.style.setProperty('min-height','420px','important');}
-      requestAnimationFrame(()=>{try{if(arena){arena.width=900;arena.height=520;}if(typeof draw==='function')draw();}catch(e){console.error('Battle render recovery:',e);}});
+      if(arena){arena.style.setProperty('display','block','important');arena.style.setProperty('visibility','visible','important');arena.style.setProperty('position','absolute','important');arena.style.setProperty('inset','0','important');arena.style.setProperty('width','100%','important');arena.style.setProperty('height','100%','important');arena.style.setProperty('min-height','0','important');arena.style.setProperty('max-height','none','important');}
+      requestAnimationFrame(()=>{try{if(arena){const w=Math.max(1,Math.round(arena.clientWidth||window.innerWidth));const h=Math.max(1,Math.round(arena.clientHeight||window.innerHeight));arena.width=900;arena.height=520;arena.style.width=w+'px';arena.style.height=h+'px';}if(typeof draw==='function')draw();}catch(e){console.error('Battle render recovery:',e);}});
     }
     return result;
   };
