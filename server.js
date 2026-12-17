@@ -7,7 +7,7 @@ const { randomUUID } = require('crypto');
 const PORT = Number(process.env.PORT || 3000), ROOT = __dirname;
 const queues = { '1v1': [], '2v2': [] };
 let ffaRoom = null;
-const clients = new Map(), rooms = new Map();
+const clients = new Map(), rooms = new Map(), lobbyPlayers = new Map();
 const send = (ws, data) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data)); };
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Number(n) || 0));
 const publicPlayer = p => ({ id:p.id, name:p.name, level:p.level, character:p.character, color:p.color, x:p.x, y:p.y, hp:p.hp, maxHp:p.maxHp, alive:p.alive, team:p.team });
@@ -169,7 +169,20 @@ wss.on('connection',ws=>{
   clients.set(ws,p);
   ws.on('message',raw=>{
     let m; try{m=JSON.parse(raw.toString());}catch{return;}
-    if(m.type==='queue') {
+    if(m.type==='lobby_join') {
+      p.name=String(m.name||'Player').slice(0,24);p.level=clamp(m.level,1,9999);
+      p.character=String(m.character||'').slice(0,32);p.color=/^#[0-9a-f]{6}$/i.test(m.color||'')?m.color:p.color;
+      p.lobby={x:clamp(m.x,-900,900),y:clamp(m.y,-600,600),name:p.name,initials:String(m.initials||'P').slice(0,4),color:p.color,level:p.level};
+      lobbyPlayers.set(p.id,p);
+      send(ws,{type:'lobby_state',selfId:p.id,players:[...lobbyPlayers.values()].map(q=>({id:q.id,...q.lobby}))});
+      for(const q of lobbyPlayers.values())if(q.id!==p.id)send(q.ws,{type:'lobby_player',selfId:q.id,player:{id:p.id,...p.lobby}});
+    } else if(m.type==='lobby_move') {
+      p.name=String(m.name||p.name||'Player').slice(0,24);p.level=clamp(m.level,1,9999);
+      p.character=String(m.character||p.character||'').slice(0,32);p.color=/^#[0-9a-f]{6}$/i.test(m.color||'')?m.color:p.color;
+      p.lobby={x:clamp(m.x,-900,900),y:clamp(m.y,-600,600),name:p.name,initials:String(m.initials||'P').slice(0,4),color:p.color,level:p.level};
+      lobbyPlayers.set(p.id,p);
+      for(const q of lobbyPlayers.values())if(q.id!==p.id)send(q.ws,{type:'lobby_player',selfId:q.id,player:{id:p.id,...p.lobby}});
+    } else if(m.type==='queue') {
       const mode=m.mode;
       if(!['1v1','2v2','ffa'].includes(mode)) return send(ws,{type:'error',message:'Unknown matchmaking mode.'});
       if (p.roomId) { const old=rooms.get(p.roomId); if(old){old.players.delete(p.id);broadcastRoom(old,{type:'player_left',playerId:p.id});} p.roomId=null; }
@@ -207,7 +220,7 @@ wss.on('connection',ws=>{
       p.roomId=null;p.mode=null;
     }
   });
-  const cleanup=()=>{removeFromQueues(ws);const room=rooms.get(p.roomId);if(room){room.players.delete(p.id);broadcastRoom(room,{type:'player_left',playerId:p.id});if(!room.finished&&room.mode==='1v1'&&room.players.size===1){const survivor=[...room.players.values()][0];finishRoom(room,survivor.id,'opponent_left');}if(room.players.size===0){rooms.delete(room.id);if(ffaRoom===room)ffaRoom=null;}}clients.delete(ws);};
+  const cleanup=()=>{removeFromQueues(ws);if(lobbyPlayers.delete(p.id))for(const q of lobbyPlayers.values())send(q.ws,{type:'lobby_leave',id:p.id});const room=rooms.get(p.roomId);if(room){room.players.delete(p.id);broadcastRoom(room,{type:'player_left',playerId:p.id});if(!room.finished&&room.mode==='1v1'&&room.players.size===1){const survivor=[...room.players.values()][0];finishRoom(room,survivor.id,'opponent_left');}if(room.players.size===0){rooms.delete(room.id);if(ffaRoom===room)ffaRoom=null;}}clients.delete(ws);};
   ws.on('close',cleanup); ws.on('error',cleanup);
 });
 server.listen(PORT,'0.0.0.0',()=>console.log('Anime Card Arena realtime server listening on '+PORT));
