@@ -239,5 +239,17 @@
 
   window.draw=function(){beforeSukunaDraw();if(window.acaPlayerName&&playing){ctx.save();ctx.fillStyle='#fff';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(window.acaPlayerName.slice(0,18),P.x,P.y-25);ctx.restore();}};
 
+  // Always start a clean survival run; stale playing/enemy state could skip wave-one setup.
+  const finalStartBattle=window.startBattle;
+  window.startBattle=function(){
+    if(pvpRoom)return finalStartBattle();
+    trainingMode=false;clearTimeout(trainingRespawnTimer);
+    const modal=document.getElementById('modal');if(modal)modal.classList.remove('show');
+    playing=false;enemies=[];shots=[];summons=[];effects=[];
+    wave=0;spawned=0;waveTarget=0;
+    P.x=W/2;P.y=H/2;P.hp=maxHp();P.energy=maxEnergy();P.ult=0;P.invuln=0;
+    P.sukunaPossessed=false;P.sukunaFormTime=0;
+    return finalStartBattle();
+  };
   window.addEventListener('beforeunload',()=>{if(active)send({type:'leave'});});
 })();
