@@ -160,7 +160,7 @@ function handleWaveAbility(room,p,m){const now=Date.now();if(now-p.lastAbility<4
 function domainKind(player, domain) {
   const character=String(player.character||'').toLowerCase(), name=String(domain?.name||'').toLowerCase();
   if(character==='gojo'||/unlimited void/.test(name)) return 'gojo';
-  if(character.startsWith('sukuna-')&&/malevolent shrine/.test(name)) return 'sukuna';
+  if(/sukuna/.test(character)&&/malevolent shrine/.test(name)) return 'sukuna';
   return 'other';
 }
 function handleDomain(room,p,m) {
