@@ -256,7 +256,7 @@ wss.on('connection',ws=>{
     } else if(m.type==='ability') {
       const room=rooms.get(p.roomId); if(room&&!room.finished){if(room.mode==='wave')handleWaveAbility(room,p,m);else handleAbility(room,p,m);}
     } else if(m.type==='domain_open') {
-      const room=rooms.get(p.roomId); if(room&&!room.finished){if(room.mode==='wave')broadcastRoom(room,{type:'wave_domain_visual',playerId:p.id,name:String(m.name||'Domain').slice(0,40)});else handleDomain(room,p,m);}
+      const room=rooms.get(p.roomId); if(room&&!room.finished){if(room.mode==='wave'){p.domain={at:Date.now(),name:String(m.name||'Domain').slice(0,40),kind:domainKind(p,{name:m.name})};broadcastRoom(room,{type:'wave_domain_visual',playerId:p.id,name:p.domain.name,kind:p.domain.kind,endsAt:Date.now()+Math.max(4,Number(m.duration)||6)*1000});}else handleDomain(room,p,m);}
     } else if(m.type==='domain_close') {
       const room=rooms.get(p.roomId);
       if(room&&p.domain){
