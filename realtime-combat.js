@@ -145,6 +145,12 @@
   const originalGate=window.openPvpArenaGate;
   if(originalGate)window.openPvpArenaGate=function(){
     originalGate();
+    const ffaButton=document.querySelector('.queueBtns button[onclick*="ffa"]');
+    if(ffaButton)ffaButton.textContent='🌐 JOIN OPEN FFA ARENA';
+    const queueHeading=document.querySelector('.pvpQueue h3');
+    if(queueHeading)queueHeading.textContent='⚔ OPEN ARENA + MATCHMAKING';
+    const queueIntro=document.querySelector('#worldInteract #interactText > div');
+    if(queueIntro)queueIntro.textContent='Join the open FFA arena instantly — no queue and no player limit. 1v1 and 2v2 still use matchmaking.';
     const row=document.querySelector('.queueBtns');
     if(row&&!row.querySelector('[data-mode="2v2"]')){
       const b=document.createElement('button');b.dataset.mode='2v2';b.textContent='🛡️ 2v2 QUEUE';b.onclick=()=>joinPvpQueue('2v2');row.appendChild(b);
