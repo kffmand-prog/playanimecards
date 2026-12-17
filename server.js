@@ -189,7 +189,7 @@ wss.on('connection',ws=>{
       p.roomId=null;p.mode=null;
     }
   });
-  const cleanup=()=>{removeFromQueues(ws);const room=rooms.get(p.roomId);if(room){room.players.delete(p.id);broadcastRoom(room,{type:'player_left',playerId:p.id});if(room.players.size===0)rooms.delete(room.id);}clients.delete(ws);};
+  const cleanup=()=>{removeFromQueues(ws);const room=rooms.get(p.roomId);if(room){room.players.delete(p.id);broadcastRoom(room,{type:'player_left',playerId:p.id});if(room.players.size===0){rooms.delete(room.id);if(ffaRoom===room)ffaRoom=null;}}clients.delete(ws);};
   ws.on('close',cleanup); ws.on('error',cleanup);
 });
 server.listen(PORT,'0.0.0.0',()=>console.log('Anime Card Arena realtime server listening on '+PORT));
