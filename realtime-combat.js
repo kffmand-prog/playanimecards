@@ -95,5 +95,22 @@
     if(active){send({type:'leave'});active=false;remote.clear();selfId=null;team=null;}
     return originalReturn();
   };
+  const NativeWebSocket=window.WebSocket;
+  if(NativeWebSocket&&!NativeWebSocket.prototype.__acaSendWrapped){
+    const nativeSend=NativeWebSocket.prototype.send;
+    NativeWebSocket.prototype.send=function(raw){
+      try{const m=JSON.parse(raw);if(m.type==='queue'){m.character=card().id;m.color=card().color;m.maxHp=maxHp();raw=JSON.stringify(m);}}catch(_){}
+      return nativeSend.call(this,raw);
+    };
+    NativeWebSocket.prototype.__acaSendWrapped=true;
+  }
+  const originalGate=window.openPvpArenaGate;
+  if(originalGate)window.openPvpArenaGate=function(){
+    originalGate();
+    const row=document.querySelector('.queueBtns');
+    if(row&&!row.querySelector('[data-mode="2v2"]')){
+      const b=document.createElement('button');b.dataset.mode='2v2';b.textContent='🛡️ 2v2 QUEUE';b.onclick=()=>joinPvpQueue('2v2');row.appendChild(b);
+    }
+  };
   window.addEventListener('beforeunload',()=>{if(active)send({type:'leave'});});
 })();
