@@ -32,13 +32,27 @@
   function playGojoVoiceRemote(){try{const a=document.getElementById('gojoVoice');if(a){a.currentTime=0;a.play().catch(()=>{});}}catch(_){}}
   function shrineVideo(on){
     if(!sukunaVideo){
-      sukunaVideo=document.createElement('video');sukunaVideo.src=shrineMp4;sukunaVideo.playsInline=true;sukunaVideo.preload='auto';sukunaVideo.muted=true;
-      Object.assign(sukunaVideo.style,{position:'fixed',inset:'0',width:'100vw',height:'100vh',objectFit:'cover',zIndex:'10000',display:'none',pointerEvents:'none',background:'#05030a'});
-      sukunaVideo.onended=()=>{try{sukunaVideo.pause();sukunaVideo.currentTime=Math.max(0,sukunaVideo.duration-.05);}catch(_){}};
-      document.body.appendChild(sukunaVideo);
+      const arena=document.getElementById('arena');
+      const stage=arena&&arena.parentElement;
+      sukunaVideo=document.createElement('video');
+      sukunaVideo.id='sukunaDomainVideo';
+      sukunaVideo.src=shrineMp4;
+      sukunaVideo.playsInline=true;
+      sukunaVideo.preload='auto';
+      sukunaVideo.muted=true;
+      sukunaVideo.loop=true;
+      Object.assign(sukunaVideo.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'cover',zIndex:'0',display:'none',pointerEvents:'none',background:'#05030a',filter:'saturate(1.35) contrast(1.08)'});
+      if(stage&&arena)stage.insertBefore(sukunaVideo,arena);
+      else document.body.appendChild(sukunaVideo);
     }
-    if(on){sukunaVideo.style.display='block';sukunaVideo.currentTime=0;sukunaVideo.play().catch(()=>{});}
-    else{sukunaVideo.pause();sukunaVideo.style.display='none';}
+    if(on){
+      sukunaVideo.style.display='block';
+      if(sukunaVideo.paused){try{sukunaVideo.currentTime=0;}catch(_){}sukunaVideo.play().catch(()=>{});}
+    }else{
+      sukunaVideo.pause();
+      sukunaVideo.style.display='none';
+      try{sukunaVideo.currentTime=0;}catch(_){}
+    }
   }
   function showClash(text){
     if(!clashOverlay){clashOverlay=document.createElement('div');Object.assign(clashOverlay.style,{position:'fixed',inset:'0',zIndex:'10001',display:'none',alignItems:'center',justifyContent:'center',flexDirection:'column',background:'radial-gradient(circle,#321018bb,#02030eee)',color:'#fff',font:'900 clamp(24px,5vw,64px) system-ui',letterSpacing:'.12em',textAlign:'center',textShadow:'0 0 25px #ff334f'});document.body.appendChild(clashOverlay);}
