@@ -47,7 +47,7 @@ function removeFromQueues(ws) {
 function finishRoom(room, winnerTeam, reason) {
   if (!room || room.finished) return;
   room.finished = true;
-  broadcastRoom(room,{type:'match_over',winnerTeam,reason});
+  broadcastRoom(room,{type:'match_over',winnerTeam,winnerId:room.mode==='1v1'?winnerTeam:null,mode:room.mode,reason});
   setTimeout(() => rooms.delete(room.id), 30000);
 }
 function makeMatch(mode, group) {
@@ -108,7 +108,6 @@ function findAimTarget(room, attacker, x, y, radius=46) {
 function handleAttack(room,p,m) {
   const now=Date.now(); if(now-p.lastAttack<130 || !p.alive) return; p.lastAttack=now;
   const x=clamp(m.x,0,900), y=clamp(m.y,0,520);
-  if(Math.hypot(x-p.x,y-p.y)>620) return;
   const target=findAimTarget(room,p,x,y,52);
   if(target) applyDamage(room,p,target,clamp(m.damage,5,22));
   broadcastRoom(room,{type:'attack_fx',playerId:p.id,x:p.x,y:p.y,aimX:x,aimY:y,kind:'basic',color:p.color,at:now},p.ws);
@@ -185,11 +184,11 @@ wss.on('connection',ws=>{
     } else if(m.type==='leave') {
       removeFromQueues(ws);
       const room=rooms.get(p.roomId);
-      if(room){room.players.delete(p.id);broadcastRoom(room,{type:'player_left',playerId:p.id});if(room.players.size===0){rooms.delete(room.id);if(ffaRoom===room)ffaRoom=null;}}
+      if(room){room.players.delete(p.id);broadcastRoom(room,{type:'player_left',playerId:p.id});if(!room.finished&&room.mode==='1v1'&&room.players.size===1){const survivor=[...room.players.values()][0];finishRoom(room,survivor.id,'opponent_left');}if(room.players.size===0){rooms.delete(room.id);if(ffaRoom===room)ffaRoom=null;}}
       p.roomId=null;p.mode=null;
     }
   });
-  const cleanup=()=>{removeFromQueues(ws);const room=rooms.get(p.roomId);if(room){room.players.delete(p.id);broadcastRoom(room,{type:'player_left',playerId:p.id});if(room.players.size===0){rooms.delete(room.id);if(ffaRoom===room)ffaRoom=null;}}clients.delete(ws);};
+  const cleanup=()=>{removeFromQueues(ws);const room=rooms.get(p.roomId);if(room){room.players.delete(p.id);broadcastRoom(room,{type:'player_left',playerId:p.id});if(!room.finished&&room.mode==='1v1'&&room.players.size===1){const survivor=[...room.players.values()][0];finishRoom(room,survivor.id,'opponent_left');}if(room.players.size===0){rooms.delete(room.id);if(ffaRoom===room)ffaRoom=null;}}clients.delete(ws);};
   ws.on('close',cleanup); ws.on('error',cleanup);
 });
 server.listen(PORT,'0.0.0.0',()=>console.log('Anime Card Arena realtime server listening on '+PORT));
