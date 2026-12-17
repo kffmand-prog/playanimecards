@@ -71,7 +71,7 @@
       pvpRoom.difficulty=m.difficulty||pvpRoom.difficulty;
       wave=Number(m.wave)||1;
       enemies=(m.enemies||[]).map(e=>({...e,maxHp:e.maxHp||e.max,hp:e.hp,r:e.r||18,flash:e.flash||0,dead:!!e.dead,trainingBot:false}));
-      (m.players||[]).forEach(p=>{if(p.id===selfId){P.hp=p.hp;P.x=p.x;P.y=p.y;}else{const old=remote.get(p.id)||{};remote.set(p.id,{...old,...p,renderX:p.x,renderY:p.y});}});
+      (m.players||[]).forEach(p=>{if(p.id===selfId){P.hp=p.hp;}else{const old=remote.get(p.id)||{};remote.set(p.id,{...old,...p,renderX:p.x,renderY:p.y});}});
       const label=document.getElementById('waveLabel');if(label)label.textContent='CO-OP WAVE '+wave+' · '+String(m.difficulty||'NORMAL').toUpperCase()+' · '+(m.spawned||0)+'/'+(m.target||0);
     }
     if(m.type==='wave_enemy_hit'&&pvpRoom?.mode==='wave'){
