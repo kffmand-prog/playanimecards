@@ -10,7 +10,7 @@ let ffaRoom = null;
 const clients = new Map(), rooms = new Map(), lobbyPlayers = new Map(), waveRooms = new Map();
 const send = (ws, data) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data)); };
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Number(n) || 0));
-const publicPlayer = p => ({ id:p.id, name:p.name, level:p.level, character:p.character, color:p.color, x:p.x, y:p.y, hp:p.hp, maxHp:p.maxHp, alive:p.alive, team:p.team });
+const publicPlayer = p => ({ id:p.id, name:p.name, level:p.level, character:p.character, color:p.color, x:p.x, y:p.y, hp:p.hp, maxHp:p.maxHp, alive:p.alive, team:p.team, infinity:!!p.infinity });
 
 const server = http.createServer((req,res) => {
   if (req.url === '/health' || req.url === '/healthz') {
@@ -34,6 +34,8 @@ const server = http.createServer((req,res) => {
       html = html.replace("card=()=>roster.find(c=>c.id===save.equipped)", "card=()=>roster.find(c=>c.id===save.equipped)||roster[0]");
       html = html.replace('let dt=Math.min(.04,(t-last)/1000||0);','let dt=Math.min(.1,(t-last)/1000||0);');
       html = html.replace("domainState={until:performance.now()+30000,targets,gojo:card().id==='gojo'};", "domainState={until:performance.now()+30000,targets,gojo:card().id==='gojo',sukuna:/sukuna|shrine/i.test(name)};");
+      html = html.replace("$('domainName').textContent=name.toUpperCase();$('domainText').textContent=desc;$('domain').classList.add('show')", "$('domainName').textContent=name.toUpperCase();$('domainText').textContent=desc;$('domain').classList.remove('show')");
+      html = html.replace('sp=190*(1+save.stats.rate*.015)+(P.mode?35:0);','sp=(window.__acaPvpActive?270:190)*(1+save.stats.rate*.015)+(P.mode?35:0);');
       html = html.replace("if(domainState&&domainState.gojo){ctx.fillStyle='rgba(5,7,35,.12)';ctx.fillRect(0,0,W,H);}else{ctx.fillStyle=grd;ctx.fillRect(0,0,W,H);}", "if(domainState&&domainState.gojo){ctx.fillStyle='rgba(5,7,35,.12)';ctx.fillRect(0,0,W,H);}else if(!domainState||!domainState.sukuna){ctx.fillStyle=grd;ctx.fillRect(0,0,W,H);}");
       html = html.replace('</script></body></html>', '</script><script src="/realtime-combat.js"></script></body></html>');
       data = Buffer.from(html, 'utf8');
@@ -97,7 +99,7 @@ function enemiesOf(room, attacker, target) {
   return room.mode!=='2v2' || target.team!==attacker.team;
 }
 function applyDamage(room, attacker, target, amount) {
-  if (!enemiesOf(room,attacker,target)) return;
+  if (!enemiesOf(room,attacker,target) || target.infinity) return;
   const damage=clamp(amount,1,100);
   target.hp=Math.max(0,target.hp-damage);
   broadcastRoom(room,{type:'player_hit',attackerId:attacker.id,targetId:target.id,damage,hp:target.hp,maxHp:target.maxHp});
@@ -123,6 +125,7 @@ function handleAttack(room,p,m) {
 function handleAbility(room,p,m) {
   const now=Date.now(); if(now-p.lastAbility<450 || !p.alive) return; p.lastAbility=now;
   const kind=String(m.kind||'').slice(0,32), x=clamp(m.x,0,900), y=clamp(m.y,0,520);
+  if(kind==='gojo_2'){p.infinity=!p.infinity;broadcastRoom(room,{type:'player_state',player:publicPlayer(p)});return;}
   const definitions={
     gojo_1:{radius:185,damage:26},gojo_3:{radius:210,damage:46},gojo_4:{radius:100,damage:78},
     gojo_5:{radius:420,damage:34},sukuna_dismantle:{radius:155,damage:26},skill_0:{radius:155,damage:26},skill_1:{radius:185,damage:32},
@@ -182,11 +185,13 @@ function handleDomain(room,p,m) {
   }
 }
 wss.on('connection',ws=>{
-  const p={id:randomUUID(),ws,name:'Player',level:1,character:'',color:'#8bd5ff',x:450,y:260,hp:110,maxHp:110,alive:true,team:null,roomId:null,mode:null,lastAttack:0,lastAbility:0,lastState:0,domain:null};
+  const p={id:randomUUID(),ws,name:'Player',level:1,character:'',color:'#8bd5ff',x:450,y:260,hp:110,maxHp:110,alive:true,infinity:false,team:null,roomId:null,mode:null,lastAttack:0,lastAbility:0,lastState:0,domain:null};
   clients.set(ws,p);
   ws.on('message',raw=>{
     let m; try{m=JSON.parse(raw.toString());}catch{return;}
     if(m.type==='lobby_join') {
+      p.clientKey=String(m.clientKey||'').slice(0,100);
+      if(p.clientKey){for(const old of [...lobbyPlayers.values()])if(old.clientKey===p.clientKey&&old.id!==p.id){lobbyPlayers.delete(old.id);for(const q of lobbyPlayers.values())send(q.ws,{type:'lobby_leave',id:old.id});try{old.ws.close();}catch(_){}}}
       p.name=String(m.name||'Player').slice(0,24);p.level=clamp(m.level,1,9999);
       p.character=String(m.character||'').slice(0,32);p.color=/^#[0-9a-f]{6}$/i.test(m.color||'')?m.color:p.color;
       p.lobby={x:clamp(m.x,-900,900),y:clamp(m.y,-600,600),name:p.name,initials:String(m.initials||'P').slice(0,4),color:p.color,level:p.level};
