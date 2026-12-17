@@ -5,7 +5,8 @@ const WebSocket = require('ws');
 const { randomUUID } = require('crypto');
 
 const PORT = Number(process.env.PORT || 3000), ROOT = __dirname;
-const queues = { '1v1': [], '2v2': [], ffa: [] };
+const queues = { '1v1': [], '2v2': [] };
+let ffaRoom = null;
 const clients = new Map(), rooms = new Map();
 const send = (ws, data) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data)); };
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Number(n) || 0));
@@ -67,7 +68,21 @@ function tryMatch(mode) {
   const q=queues[mode];
   if (mode==='1v1') while(q.length>=2) makeMatch(mode,q.splice(0,2));
   else if (mode==='2v2') while(q.length>=4) makeMatch(mode,q.splice(0,4));
-  else if (mode==='ffa' && q.length>=2) makeMatch(mode,q.splice(0,Math.min(8,q.length)));
+}
+function joinFfa(p) {
+  if (!ffaRoom || ffaRoom.finished || !rooms.has(ffaRoom.id)) {
+    const id=randomUUID().slice(0,8).toUpperCase();
+    ffaRoom={id,mode:'ffa',players:new Map(),createdAt:Date.now(),finished:false,lastDomain:null,clashTimer:null};
+    rooms.set(id,ffaRoom);
+  }
+  const room=ffaRoom;
+  p.roomId=room.id; p.mode='ffa'; p.team=null;
+  const n=room.players.size;
+  p.x=clamp(100+(n%8)*95,40,860); p.y=clamp(90+(Math.floor(n/8)%4)*105,40,480);
+  p.hp=p.maxHp; p.alive=true; p.lastAttack=0; p.lastAbility=0; p.lastState=0; p.domain=null;
+  room.players.set(p.id,p);
+  send(p.ws,{type:'matched',mode:'ffa',roomId:room.id,selfId:p.id,team:null,players:[...room.players.values()].map(publicPlayer)});
+  broadcastRoom(room,{type:'room_state',players:[...room.players.values()].map(publicPlayer)});
 }
 function enemiesOf(room, attacker, target) {
   if (!target || target.id===attacker.id || !target.alive) return false;
@@ -83,7 +98,7 @@ function applyDamage(room, attacker, target, amount) {
     broadcastRoom(room,{type:'player_down',playerId:target.id,attackerId:attacker.id});
     const living=[...room.players.values()].filter(p=>p.alive);
     const teams=new Set(living.map(p=>p.team || p.id));
-    if (living.length<=1 || (room.mode==='2v2' && teams.size<=1)) finishRoom(room,living[0]?.team || living[0]?.id || null,'elimination');
+    if (room.mode !== 'ffa' && (living.length<=1 || (room.mode==='2v2' && teams.size<=1))) finishRoom(room,living[0]?.team || living[0]?.id || null,'elimination');
   }
 }
 function findAimTarget(room, attacker, x, y, radius=46) {
@@ -140,10 +155,12 @@ wss.on('connection',ws=>{
     if(m.type==='queue') {
       const mode=m.mode;
       if(!['1v1','2v2','ffa'].includes(mode)) return send(ws,{type:'error',message:'Unknown matchmaking mode.'});
+      if (p.roomId) { const old=rooms.get(p.roomId); if(old){old.players.delete(p.id);broadcastRoom(old,{type:'player_left',playerId:p.id});} p.roomId=null; }
       removeFromQueues(ws);
       p.name=String(m.name||'Player').slice(0,24); p.level=clamp(m.level,1,9999);
       p.character=String(m.character||'').slice(0,32); p.color=/^#[0-9a-f]{6}$/i.test(m.color||'')?m.color:p.color;
       p.maxHp=clamp(m.maxHp,80,500)||110; p.hp=p.maxHp;
+      if (mode==='ffa') { joinFfa(p); return; }
       queues[mode].push(p); queues[mode].forEach(q=>send(q.ws,{type:'queued',mode,players:queues[mode].length})); tryMatch(mode);
     } else if(m.type==='state') {
       if(!p.roomId)return;
@@ -168,7 +185,7 @@ wss.on('connection',ws=>{
     } else if(m.type==='leave') {
       removeFromQueues(ws);
       const room=rooms.get(p.roomId);
-      if(room){room.players.delete(p.id);broadcastRoom(room,{type:'player_left',playerId:p.id});if(room.players.size===0)rooms.delete(room.id);}
+      if(room){room.players.delete(p.id);broadcastRoom(room,{type:'player_left',playerId:p.id});if(room.players.size===0){rooms.delete(room.id);if(ffaRoom===room)ffaRoom=null;}}
       p.roomId=null;p.mode=null;
     }
   });
