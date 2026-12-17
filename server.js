@@ -119,9 +119,10 @@ function handleDomain(room,p,m) {
   broadcastRoom(room,{type:'domain_opened',playerId:p.id,name:p.domain.name,at:now});
   const other=[...room.players.values()].find(q=>q.id!==p.id&&q.alive&&q.domain&&Math.abs(now-q.domain.at)<=3000);
   if(other && !room.clashTimer) {
+    broadcastRoom(room,{type:'domain_clash_start',playerA:p.id,playerB:other.id,endsAt:now+3000});
     room.clashTimer=setTimeout(()=>{
       const a=p.domain,b=other.domain;
-      if(!a||!b)return;
+      if(!a||!b){room.clashTimer=null;return;}
       const winner=a.strength===b.strength?(Math.random()<.5?p:other):(a.strength>b.strength?p:other);
       const loser=winner===p?other:p;
       broadcastRoom(room,{type:'domain_clash',winnerId:winner.id,loserId:loser.id});
