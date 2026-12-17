@@ -9,7 +9,9 @@
   const socket=()=>{try{return pvpSocket && pvpSocket.readyState===1 ? pvpSocket : null;}catch(_){return null;}};
   const send=(data)=>{const ws=socket();if(ws)ws.send(JSON.stringify(data));};
   const maxHp=()=>card().hp+save.stats.vitality*10;
-  function drawRemoteShots(){const now=performance.now();remoteShots=remoteShots.filter(s=>now-s.at<s.life);for(const s of remoteShots){const t=Math.min(1,(now-s.at)/s.life),x=s.x+(s.aimX-s.x)*t,y=s.y+(s.aimY-s.y)*t;ctx.save();ctx.strokeStyle=s.color;ctx.fillStyle=s.color;ctx.shadowBlur=18;ctx.shadowColor=s.color;ctx.lineWidth=s.kind==='basic'?4:8;ctx.beginPath();ctx.moveTo(x-(s.aimX-s.x)*.035,y-(s.aimY-s.y)*.035);ctx.lineTo(x,y);ctx.stroke();ctx.beginPath();ctx.arc(x,y,s.kind==='basic'?5:9,0,Math.PI*2);ctx.fill();ctx.restore();}}
+  const localSlashes=[];
+  function drawSlash(s,now){const t=Math.min(1,(now-s.at)/s.life),dx=s.aimX-s.x,dy=s.aimY-s.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len,x=s.x+dx*t,y=s.y+dy*t;ctx.save();ctx.globalAlpha=Math.sin(Math.PI*t)*.95;ctx.lineCap='round';ctx.shadowBlur=22;ctx.shadowColor='#ff315e';for(let k=-1;k<=1;k++){const ox=nx*k*13,oy=ny*k*13,half=15;ctx.strokeStyle=k===0?'#fff2f5':'#ff416d';ctx.lineWidth=k===0?4:2.5;ctx.beginPath();ctx.moveTo(x+ox-nx*half-dx/len*12,y+oy-ny*half-dy/len*12);ctx.lineTo(x+ox+nx*half+dx/len*12,y+oy+ny*half+dy/len*12);ctx.stroke();}ctx.strokeStyle='#ff9ab0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(s.x+dx*Math.max(0,t-.13),s.y+dy*Math.max(0,t-.13));ctx.lineTo(x,y);ctx.stroke();ctx.restore();}
+  function drawRemoteShots(){const now=performance.now();remoteShots=remoteShots.filter(s=>now-s.at<s.life);for(const s of remoteShots){if(s.kind==='sukuna_dismantle'){drawSlash(s,now);continue;}const t=Math.min(1,(now-s.at)/s.life),x=s.x+(s.aimX-s.x)*t,y=s.y+(s.aimY-s.y)*t;ctx.save();ctx.strokeStyle=s.color;ctx.fillStyle=s.color;ctx.shadowBlur=18;ctx.shadowColor=s.color;ctx.lineWidth=s.kind==='basic'?4:8;ctx.beginPath();ctx.moveTo(x-(s.aimX-s.x)*.035,y-(s.aimY-s.y)*.035);ctx.lineTo(x,y);ctx.stroke();ctx.beginPath();ctx.arc(x,y,s.kind==='basic'?5:9,0,Math.PI*2);ctx.fill();ctx.restore();}localSlashes.splice(0,localSlashes.length,...localSlashes.filter(s=>now-s.at<s.life));for(const s of localSlashes)drawSlash(s,now);}
   function drawRemote(){
     for(const p of remote.values()){
       if(!p.alive)continue;
@@ -136,6 +138,11 @@
   const originalUseSkill=window.useSkill;
   if(originalUseSkill)window.useSkill=function(i){
     const before=P.energy;originalUseSkill(i);
+    if(P.sukunaPossessed&&card().id.startsWith('sukuna-')&&i===0&&P.energy<before){
+      localSlashes.push({x:P.x,y:P.y,aimX:mouse.x,aimY:mouse.y,at:performance.now(),life:430});
+      if(active)send({type:'ability',kind:'sukuna_dismantle',x:mouse.x,y:mouse.y});
+      return;
+    }
     if(active&&card().id!=='gojo'&&P.energy<before){
       if(i===2&&(card().id==='sukuna'||card().id==='megumi'))return;
       send({type:'ability',kind:'skill_'+i,x:mouse.x,y:mouse.y});
