@@ -158,6 +158,13 @@ wss.on('connection',ws=>{
       const room=rooms.get(p.roomId); if(room&&!room.finished)handleAbility(room,p,m);
     } else if(m.type==='domain_open') {
       const room=rooms.get(p.roomId); if(room&&!room.finished)handleDomain(room,p,m);
+    } else if(m.type==='domain_close') {
+      const room=rooms.get(p.roomId);
+      if(room&&p.domain){
+        p.domain=null;
+        if(room.clashTimer){clearTimeout(room.clashTimer);room.clashTimer=null;broadcastRoom(room,{type:'domain_clash_cancelled'});}
+        broadcastRoom(room,{type:'domain_closed',playerId:p.id});
+      }
     } else if(m.type==='leave') {
       removeFromQueues(ws);
       const room=rooms.get(p.roomId);
