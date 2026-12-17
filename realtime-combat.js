@@ -99,7 +99,10 @@
   const originalUseSkill=window.useSkill;
   if(originalUseSkill)window.useSkill=function(i){
     const before=P.energy;originalUseSkill(i);
-    if(active&&card().id!=='gojo'&&P.energy<before)send({type:'ability',kind:i===2?'skill_2':('skill_'+i),x:mouse.x,y:mouse.y});
+    if(active&&card().id!=='gojo'&&P.energy<before){
+      if(i===2&&(card().id==='sukuna'||card().id==='megumi'))return;
+      send({type:'ability',kind:'skill_'+i,x:mouse.x,y:mouse.y});
+    }
   };
   const originalGojo=window.gojoSkillKey;
   if(originalGojo)window.gojoSkillKey=function(k){
@@ -116,6 +119,7 @@
     originalDomain(name,desc,duration);
     if(active){
       if(/sukuna|shrine/i.test(name||'')){playSukunaVoice();shrineVideo(true);}
+      send({type:'ability',kind:'domain',x:mouse.x,y:mouse.y});
       send({type:'domain_open',name,strength:card().id==='gojo'?95:card().id==='sukuna'?100:70});
       clearTimeout(domainStopTimer);domainStopTimer=setTimeout(()=>{send({type:'domain_close'});shrineVideo(false);},Math.max(4,Number(duration)||6)*1000);
     }
@@ -123,7 +127,7 @@
   const originalActivate=window.activateGojoDomain;
   if(originalActivate)window.activateGojoDomain=function(){
     originalActivate();
-    if(active){send({type:'domain_open',name:'Unlimited Void',strength:95});clearTimeout(domainStopTimer);domainStopTimer=setTimeout(()=>send({type:'domain_close'}),30000);}
+    if(active){send({type:'ability',kind:'domain',x:mouse.x,y:mouse.y});send({type:'domain_open',name:'Unlimited Void',strength:95});clearTimeout(domainStopTimer);domainStopTimer=setTimeout(()=>send({type:'domain_close'}),30000);}
   };
   window.returnToLobby=function(){
     if(active){send({type:'leave'});active=false;remote.clear();selfId=null;team=null;clearTimeout(domainStopTimer);hideClash();}
