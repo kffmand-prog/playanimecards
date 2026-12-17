@@ -27,7 +27,9 @@ const server = http.createServer((req,res) => {
     const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.mp3':'audio/mpeg','.mp4':'video/mp4'};
     res.writeHead(200, {'content-type':types[ext] || 'application/octet-stream','cache-control':ext==='.html' || ext==='.js' ? 'no-cache' : 'public, max-age=3600'});
     if (path.basename(filePath) === 'index.html') {
-      const html = data.toString('utf8').replace('</script></body></html>', '</script><script src="/realtime-combat.js"></script></body></html>');
+      let html = data.toString('utf8');
+      html = html.replace("if(pvpSocket&&pvpSocket.readyState===WebSocket.OPEN&&performance.now()-lobbySendAt>100){lobbySendAt=performance.now();pvpSocket.send(JSON.stringify({type:'lobby_move',x:lobbyPos.x,y:lobbyPos.y,name:card().name,initials:card().initials,color:card().color,level:save.level}));}", '');
+      html = html.replace('</script></body></html>', '</script><script src="/realtime-combat.js"></script></body></html>');
       data = Buffer.from(html, 'utf8');
     }
     res.end(data);
