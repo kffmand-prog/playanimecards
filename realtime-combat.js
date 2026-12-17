@@ -2,6 +2,7 @@
 (() => {
   if (window.__acaRealtimeInstalled) return;
   window.__acaRealtimeInstalled = true;
+  if(!window.PVP_SERVER_URL) window.PVP_SERVER_URL=(location.protocol==='https:'?'wss://':'ws://')+location.host;
   let active=false, selfId=null, team=null, lastState=0, remote=new Map(), messageHook=null;
   const originalStartBattle=window.startBattle, originalReturn=window.returnToLobby;
   const originalUpdate=window.update, originalDraw=window.draw, originalShoot=window.shoot;
