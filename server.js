@@ -130,7 +130,7 @@ function handleAbility(room,p,m) {
 function domainKind(player, domain) {
   const character=String(player.character||'').toLowerCase(), name=String(domain?.name||'').toLowerCase();
   if(character==='gojo'||/unlimited void/.test(name)) return 'gojo';
-  if(character.includes('sukuna')||/malevolent shrine|sukuna/.test(name)) return 'sukuna';
+  if(character.startsWith('sukuna-')&&/malevolent shrine/.test(name)) return 'sukuna';
   return 'other';
 }
 function handleDomain(room,p,m) {
