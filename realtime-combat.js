@@ -296,6 +296,24 @@
     beginWave();playing=true;renderBattleUI();
     say('Rift entered. Survive the wave!');
   };
+  // Keep the battle canvas sharp on high-DPI displays instead of stretching a 900x520 bitmap.
+  function acaFitBattleCanvas(){
+    const arena=document.getElementById('arena');if(!arena)return;
+    const w=Math.max(1,Math.round(arena.clientWidth||window.innerWidth));
+    const h=Math.max(1,Math.round(arena.clientHeight||window.innerHeight));
+    const dpr=Math.min(1.5,Math.max(1,window.devicePixelRatio||1));
+    const bw=Math.max(1,Math.round(w*dpr)),bh=Math.max(1,Math.round(h*dpr));
+    arena.style.width=w+'px';arena.style.height=h+'px';
+    if(arena.width!==bw)arena.width=bw;
+    if(arena.height!==bh)arena.height=bh;
+    if(typeof ctx!=='undefined'&&ctx&&ctx.setTransform)ctx.setTransform(bw/900,0,0,bh/520,0,0);
+    if(typeof draw==='function')draw();
+  }
+  let acaCanvasResizeQueued=false;
+  window.addEventListener('resize',()=>{
+    if(acaCanvasResizeQueued)return;acaCanvasResizeQueued=true;
+    requestAnimationFrame(()=>{acaCanvasResizeQueued=false;if(document.getElementById('battle')?.classList.contains('show')){try{acaFitBattleCanvas();}catch(e){console.error('Battle canvas resize:',e);}}});
+  });
   // Keep the immersive battle layer visible after it is moved out of <main>.
   const priorShowScreen=window.showScreen;
   if(priorShowScreen)window.showScreen=function(id){
@@ -308,7 +326,7 @@
       if(layout)layout.style.setProperty('display','grid','important');
       if(panel)panel.style.setProperty('display','block','important');
       if(arena){arena.style.setProperty('display','block','important');arena.style.setProperty('visibility','visible','important');arena.style.setProperty('position','absolute','important');arena.style.setProperty('inset','0','important');arena.style.setProperty('width','100%','important');arena.style.setProperty('height','100%','important');arena.style.setProperty('min-height','0','important');arena.style.setProperty('max-height','none','important');}
-      requestAnimationFrame(()=>{try{if(arena){const w=Math.max(1,Math.round(arena.clientWidth||window.innerWidth));const h=Math.max(1,Math.round(arena.clientHeight||window.innerHeight));arena.width=900;arena.height=520;arena.style.width=w+'px';arena.style.height=h+'px';}if(typeof draw==='function')draw();}catch(e){console.error('Battle render recovery:',e);}});
+      requestAnimationFrame(()=>{try{acaFitBattleCanvas();}catch(e){console.error('Battle render recovery:',e);}});
     }
     return result;
   };
