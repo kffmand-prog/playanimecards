@@ -197,13 +197,13 @@ wss.on('connection',ws=>{
       const id=randomUUID().slice(0,6).toUpperCase(), maxPlayers=clamp(m.maxPlayers,1,5)||5;
       const room={id,mode:'wave',hostId:p.id,maxPlayers,difficulty:['easy','normal','hard','nightmare'].includes(m.difficulty)?m.difficulty:'normal',players:new Map(),createdAt:Date.now(),finished:false};
       p.name=String(m.name||'Player').slice(0,24);p.character=String(m.character||'').slice(0,32);p.color=/^#[0-9a-f]{6}$/i.test(m.color||'')?m.color:p.color;p.maxHp=clamp(m.maxHp,80,500)||110;p.hp=p.maxHp;p.roomId=id;p.mode='wave';p.team=null;p.alive=true;p.x=450;p.y=260;room.players.set(p.id,p);waveRooms.set(id,room);rooms.set(id,room);
-      send(ws,{type:'wave_room_created',roomId:id,maxPlayers,difficulty:room.difficulty,players:1});
+      send(ws,{type:'wave_room_created',roomId:id,selfId:p.id,hostId:p.id,maxPlayers,difficulty:room.difficulty,players:1});
     } else if(m.type==='wave_join') {
       const room=waveRooms.get(String(m.roomId||'').toUpperCase());
       if(!room||room.started||room.players.size>=room.maxPlayers)return send(ws,{type:'error',message:'Wave room is unavailable or full.'});
       if(p.roomId)return send(ws,{type:'error',message:'Leave your current match first.'});
       p.name=String(m.name||'Player').slice(0,24);p.character=String(m.character||'').slice(0,32);p.color=/^#[0-9a-f]{6}$/i.test(m.color||'')?m.color:p.color;p.maxHp=clamp(m.maxHp,80,500)||110;p.hp=p.maxHp;p.roomId=room.id;p.mode='wave';p.team=null;p.alive=true;p.x=450;p.y=260;room.players.set(p.id,p);
-      for(const q of room.players.values())send(q.ws,{type:'wave_lobby_update',roomId:room.id,hostId:room.hostId,maxPlayers:room.maxPlayers,difficulty:room.difficulty,players:[...room.players.values()].map(publicPlayer)});
+      for(const q of room.players.values())send(q.ws,{type:'wave_lobby_update',roomId:room.id,selfId:q.id,hostId:room.hostId,maxPlayers:room.maxPlayers,difficulty:room.difficulty,players:[...room.players.values()].map(publicPlayer)});
     } else if(m.type==='wave_start') {
       const room=waveRooms.get(String(m.roomId||'').toUpperCase());
       if(!room||room.hostId!==p.id||room.started)return send(ws,{type:'error',message:'Only the host can start this Wave.'});
