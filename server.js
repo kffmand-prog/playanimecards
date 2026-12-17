@@ -125,7 +125,7 @@ function handleAbility(room,p,m) {
   const kind=String(m.kind||'').slice(0,32), x=clamp(m.x,0,900), y=clamp(m.y,0,520);
   const definitions={
     gojo_1:{radius:185,damage:26},gojo_3:{radius:210,damage:46},gojo_4:{radius:100,damage:78},
-    gojo_5:{radius:420,damage:34},skill_0:{radius:155,damage:26},skill_1:{radius:185,damage:32},
+    gojo_5:{radius:420,damage:34},sukuna_dismantle:{radius:155,damage:26},skill_0:{radius:155,damage:26},skill_1:{radius:185,damage:32},
     skill_2:{radius:330,damage:38},skill_3:{radius:260,damage:44},skill_4:{radius:420,damage:52},domain:{radius:420,damage:42},ultimate:{radius:360,damage:62},rct:{radius:0,damage:0}
   };
   const def=definitions[kind]||definitions.skill_0;
