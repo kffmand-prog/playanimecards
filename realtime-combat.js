@@ -274,5 +274,32 @@
     }
     return result;
   };
+  // Restore the lobby layer and undo battle-only inline styles on exit.
+  const priorReturnAfterBattleFix=window.returnToLobby;
+  window.returnToLobby=function(){
+    const result=priorReturnAfterBattleFix();
+    const world=document.getElementById('worldBattle'),battle=document.getElementById('battle'),main=document.querySelector('body>main');
+    if(world){
+      world.classList.remove('active');
+      ['display','visibility','z-index'].forEach(k=>world.style.removeProperty(k));
+    }
+    if(battle&&main){
+      main.appendChild(battle);
+      battle.classList.remove('show');
+      ['display','visibility','position','inset','width','height','min-height','padding','overflow'].forEach(k=>battle.style.removeProperty(k));
+      const layout=battle.querySelector('.layout'),panel=battle.querySelector('.panel'),arena=document.getElementById('arena');
+      if(layout)['display','width','height','margin'].forEach(k=>layout.style.removeProperty(k));
+      if(panel)['display','position','inset','padding','border','border-radius','background','box-shadow','overflow'].forEach(k=>panel.style.removeProperty(k));
+      if(arena)['display','visibility','width','height','min-height','max-height','position','inset','border','border-radius'].forEach(k=>arena.style.removeProperty(k));
+    }
+    document.body.classList.add('immersive');
+    const lobby=document.getElementById('immersiveLobby');
+    if(lobby){lobby.style.display='block';lobby.style.visibility='visible';lobby.style.zIndex='20';}
+    if(world)world.style.display='none';
+    if(typeof keys!=='undefined')Object.keys(keys).forEach(k=>keys[k]=false);
+    if(typeof playing!=='undefined')playing=false;
+    requestAnimationFrame(()=>{try{if(typeof drawLobby==='function')drawLobby(performance.now());}catch(e){console.error('Lobby restore:',e);}});
+    return result;
+  };
   window.addEventListener('beforeunload',()=>{if(active)send({type:'leave'});});
 })();
