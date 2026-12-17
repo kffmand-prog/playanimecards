@@ -332,5 +332,131 @@
     }
   };
 
+
+  // Gojo domain hotkey: capture before legacy listeners so the 5 key cannot be swallowed.
+  window.addEventListener('keydown',e=>{
+    if(e.repeat||e.key!=='5'||!playing||card().id!=='gojo')return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(typeof domainState!=='undefined'&&domainState)return;
+    try{
+      if(typeof window.gojoSkillKey==='function')window.gojoSkillKey(5);
+      if((typeof domainState==='undefined'||!domainState)&&typeof window.activateGojoDomain==='function')window.activateGojoDomain();
+      if((typeof domainState==='undefined'||!domainState)&&typeof window.domain==='function')window.domain('Unlimited Void','Gojo expands Unlimited Void.',8);
+    }catch(err){console.error('Gojo domain hotkey:',err);}
+  },true);
+
+  // Mobile movement stick and touch combat buttons.
+  const mobile=document.createElement('div');mobile.id='acaMobileControls';
+  mobile.innerHTML='<div id="acaStick"><i></i></div><div id="acaMobileActions"><button data-act="attack">ATTACK</button><button data-act="skill0">1</button><button data-act="skill1">2</button><button data-act="skill2">3</button><button data-act="skill3">4</button><button data-act="domain">DOMAIN</button><button data-act="ult">ULT</button></div>';
+  document.body.appendChild(mobile);
+  const mobileCss=document.createElement('style');
+  mobileCss.textContent=`
+    #acaMobileControls{display:none;position:fixed;inset:0;z-index:10020;pointer-events:none;touch-action:none}
+    #acaStick{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:128px;height:128px;border:2px solid #ffffff70;border-radius:50%;background:#08152c66;pointer-events:auto;touch-action:none}
+    #acaStick i{position:absolute;left:39px;top:39px;width:46px;height:46px;border-radius:50%;background:#a8dfffbb;border:2px solid white;box-shadow:0 0 20px #57b9ff88}
+    #acaMobileActions{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,54px);gap:7px;pointer-events:auto}
+    #acaMobileActions button{height:46px;border:1px solid #a9dfff88;border-radius:12px;background:#102544dd;color:white;font:900 10px system-ui;touch-action: manipulation}
+    #acaMobileActions button:active{background:#286aa5}
+    @media(pointer:coarse),(max-width:800px){#acaMobileControls{display:block}}
+    #worldCards{max-height:calc(100dvh - 150px)!important;overflow-y:auto!important;overscroll-behavior:contain!important;padding-bottom:24px}
+    #worldCards .cardGrid,#worldCards .grid{max-height:none}
+    .archive,.characterArchive,.archivePanel,#characterArchive,#archiveModal{max-height:calc(100dvh - 24px)!important;overflow-y:auto!important;overscroll-behavior:contain!important}
+  `;
+  document.head.appendChild(mobileCss);
+  const stick=document.getElementById('acaStick'),nub=stick.querySelector('i');
+  let stickPointer=null,stickX=0,stickY=0;
+  function stickMove(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),scale=Math.min(1,52/(len||1));stickX=dx*scale/52;stickY=dy*scale/52;nub.style.transform='translate('+dx*scale+'px,'+dy*scale+'px)';}
+  stick.addEventListener('pointerdown',e=>{stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);stickMove(e);});
+  stick.addEventListener('pointermove',e=>{if(e.pointerId===stickPointer)stickMove(e);});
+  function stickEnd(e){if(e.pointerId!==stickPointer)return;stickPointer=null;stickX=stickY=0;nub.style.transform='';}
+  stick.addEventListener('pointerup',stickEnd);stick.addEventListener('pointercancel',stickEnd);
+  function mobileLoop(){if(typeof keys!=='undefined'&&playing){keys.w=stickY<-.22;keys.s=stickY>.22;keys.a=stickX<-.22;keys.d=stickX>.22;keys.ArrowUp=keys.w;keys.ArrowDown=keys.s;keys.ArrowLeft=keys.a;keys.ArrowRight=keys.d;}requestAnimationFrame(mobileLoop);}
+  mobileLoop();
+  document.getElementById('acaMobileActions').addEventListener('pointerdown',e=>{
+    const b=e.target.closest('button[data-act]');if(!b||!playing)return;e.preventDefault();
+    const a=b.dataset.act;
+    if(a==='attack'){const target=enemies.find(q=>!q.dead)||{x:P.x+100,y:P.y};mouse.x=target.x;mouse.y=target.y;if(typeof window.shoot==='function')window.shoot(mouse.x,mouse.y,card().damage||12,card().color||'#a9eaff');}
+    else if(a==='ult')window.ultimate();
+    else if(a==='domain'){if(card().id==='gojo'){if(typeof window.gojoSkillKey==='function')window.gojoSkillKey(5);if(typeof domainState==='undefined'||!domainState)window.domain('Unlimited Void','Gojo expands Unlimited Void.',8);}else window.useSkill(4);}
+    else window.useSkill(Number(a.slice(5)));
+  });
+
+  // Show Mahoraga's wheel above the shikigami and rotate it on R.
+  let acaWheelAngle=0,acaAdaptations=0;
+  window.addEventListener('keydown',e=>{
+    if(e.repeat||e.key.toLowerCase()!=='r'||!playing||card().id!=='sukuna-megumi'||!P.sukunaPossessed)return;
+    const m=summons.find(q=>q.kind==='mahoraga');if(!m)return;
+    e.preventDefault();acaAdaptations++;acaWheelAngle+=Math.PI/2;m.adapt=(m.adapt||0)+1;m.spin=acaWheelAngle;
+    say('MAHORAGA ADAPTS · '+acaAdaptations);
+  },true);
+  const wheelDraw=window.draw;
+  window.draw=function(){
+    wheelDraw();
+    if(!playing||card().id!=='sukuna-megumi'||!P.sukunaPossessed)return;
+    for(const m of summons.filter(q=>q.kind==='mahoraga')){
+      const x=m.x,y=m.y-34;ctx.save();ctx.translate(x,y);ctx.rotate(acaWheelAngle);
+      ctx.shadowBlur=14;ctx.shadowColor='#ffd66e';ctx.strokeStyle='#ffe39a';ctx.fillStyle='#7b4b22';ctx.lineWidth=4;
+      ctx.beginPath();ctx.arc(0,0,14,0,Math.PI*2);ctx.fill();ctx.stroke();
+      for(let i=0;i<8;i++){ctx.rotate(Math.PI/4);ctx.fillStyle='#fff0b0';ctx.fillRect(-2,-23,4,10);}
+      ctx.restore();
+    }
+  };
+
+  // Survival difficulty applies a matching enemy-health multiplier and per-wave coin bonus.
+  const difficultyDefs={easy:{hp:.75,reward:5},normal:{hp:1,reward:12},hard:{hp:1.35,reward:25},nightmare:{hp:1.8,reward:45}};
+  let acaDifficulty=localStorage.getItem('aca-wave-difficulty')||'normal';
+  function addDifficultyPicker(){
+    if(document.getElementById('acaDifficultyPicker'))return;
+    const el=document.createElement('label');el.id='acaDifficultyPicker';
+    el.innerHTML='WAVE DIFFICULTY <select><option value="easy">Easy · lower rewards</option><option value="normal">Normal</option><option value="hard">Hard · better rewards</option><option value="nightmare">Nightmare · best rewards</option></select>';
+    Object.assign(el.style,{position:'fixed',left:'16px',bottom:'16px',zIndex:'9990',padding:'10px 12px',border:'1px solid #6ca8d8',borderRadius:'12px',background:'#09152bea',color:'#fff',font:'bold 11px system-ui'});
+    const sel=el.querySelector('select');sel.value=acaDifficulty;sel.style.cssText='display:block;margin-top:6px;max-width:190px;padding:7px;background:#142a49;color:white;border:1px solid #527ba5;border-radius:7px';sel.onchange=()=>{acaDifficulty=sel.value;localStorage.setItem('aca-wave-difficulty',acaDifficulty);};
+    document.body.appendChild(el);
+  }
+  addDifficultyPicker();
+  const difficultyBeginWave=window.beginWave;
+  if(difficultyBeginWave)window.beginWave=function(){
+    const result=difficultyBeginWave();
+    const mode=pvpRoom?.mode==='wave'?pvpRoom.difficulty:acaDifficulty,def=difficultyDefs[mode]||difficultyDefs.normal;
+    if(Array.isArray(enemies))enemies.forEach(e=>{if(e&&!e.dead){if(typeof e.hp==='number')e.hp=Math.max(1,Math.round(e.hp*def.hp));if(typeof e.maxHp==='number')e.maxHp=Math.max(1,Math.round(e.maxHp*def.hp));}});
+    if(typeof save!=='undefined'&&save&&typeof save.coins==='number'){save.coins+=def.reward;persist();if(typeof renderHUD==='function')renderHUD();}
+    return result;
+  };
+
+  // Wave room panel: host configures a capped party; players join by room code.
+  function waveSocket(){return typeof pvpSocket!=='undefined'&&pvpSocket&&pvpSocket.readyState===1?pvpSocket:null;}
+  function sendWave(data){const ws=waveSocket();if(!ws){say('Open the Arena menu first to connect.');return false;}ws.send(JSON.stringify({...data,name:window.acaPlayerName||'Player',character:card().id,color:card().color,maxHp:maxHp()}));return true;}
+  const wavePanel=document.createElement('div');wavePanel.id='acaWavePanel';
+  wavePanel.innerHTML='<div style="font-weight:900;letter-spacing:.12em">CO-OP WAVE QUEUE</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><label>Players <select id="acaWaveLimit"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label><label>Difficulty <select id="acaWaveDifficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option><option value="nightmare">Nightmare</option></select></label></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button id="acaWaveHost">HOST WAVE</button><input id="acaWaveCode" maxlength="6" placeholder="ROOM CODE" style="width:100px;text-transform:uppercase"><button id="acaWaveJoin">JOIN</button><button id="acaWaveRefresh">REFRESH</button><button id="acaWaveStart" disabled>START WAVE</button></div><div id="acaWaveInfo" style="margin-top:9px;font-size:11px;color:#a9c6e7">Host a room or enter a room code to join.</div><div id="acaWaveRooms" style="margin-top:8px"></div>';
+  Object.assign(wavePanel.style,{display:'none',position:'fixed',left:'50%',top:'50%',transform:'translate(-50%,-50%)',zIndex:'30020',width:'min(520px,94vw)',maxHeight:'80dvh',overflowY:'auto',padding:'18px',border:'1px solid #69b7eb',borderRadius:'16px',background:'#081426f5',color:'white',font:'13px system-ui',boxShadow:'0 20px 80px #000b'});
+  document.body.appendChild(wavePanel);
+  const waveStyle=document.createElement('style');waveStyle.textContent='#acaWavePanel button,#acaWavePanel select,#acaWavePanel input{padding:8px;border-radius:8px;border:1px solid #5986ad;background:#142a49;color:#fff}#acaWavePanel button{font-weight:900;cursor:pointer}';document.head.appendChild(waveStyle);
+  function refreshWaveRooms(){sendWave({type:'wave_list'});}
+  document.getElementById('acaWaveHost').onclick=()=>sendWave({type:'wave_host',maxPlayers:Number(document.getElementById('acaWaveLimit').value),difficulty:document.getElementById('acaWaveDifficulty').value});
+  document.getElementById('acaWaveJoin').onclick=()=>sendWave({type:'wave_join',roomId:document.getElementById('acaWaveCode').value.trim().toUpperCase()});
+  document.getElementById('acaWaveRefresh').onclick=refreshWaveRooms;
+  document.getElementById('acaWaveStart').onclick=()=>sendWave({type:'wave_start',roomId:window.__acaWaveRoomId});
+  const waveGate=window.openPvpArenaGate;
+  if(waveGate)window.openPvpArenaGate=function(){const r=waveGate();wavePanel.style.display='block';refreshWaveRooms();return r;};
+  const waveMessages=()=>{const ws=waveSocket();if(ws&&!ws.__acaWaveHooked){ws.__acaWaveHooked=true;ws.addEventListener('message',ev=>{let m;try{m=JSON.parse(ev.data);}catch(_){return;}
+    if(m.type==='wave_room_created'){window.__acaWaveRoomId=m.roomId;document.getElementById('acaWaveCode').value=m.roomId;document.getElementById('acaWaveStart').disabled=false;document.getElementById('acaWaveInfo').textContent='Room '+m.roomId+' · Host · 1/'+m.maxPlayers+' · '+m.difficulty;}
+    if(m.type==='wave_lobby_update'){window.__acaWaveRoomId=m.roomId;document.getElementById('acaWaveInfo').textContent='Room '+m.roomId+' · '+m.players.length+'/'+m.maxPlayers+' · '+m.difficulty;document.getElementById('acaWaveStart').disabled=m.hostId!==pvpRoom?.selfId&&m.hostId!==selfId;}
+    if(m.type==='wave_rooms'){const root=document.getElementById('acaWaveRooms');root.innerHTML='';m.rooms.forEach(r=>{const b=document.createElement('button');b.textContent=r.roomId+' · '+r.players+'/'+r.maxPlayers+' · '+r.difficulty;b.onclick=()=>{document.getElementById('acaWaveCode').value=r.roomId;sendWave({type:'wave_join',roomId:r.roomId});};root.appendChild(b);});}
+    if(m.type==='error')document.getElementById('acaWaveInfo').textContent=m.message;
+  });}};
+  const waveHookTimer=setInterval(()=>{waveMessages();if(waveSocket()?.__acaWaveHooked)clearInterval(waveHookTimer);},500);
+
+  const waveStartBattle=window.startBattle;
+  window.startBattle=function(){
+    if(pvpRoom?.mode==='wave'){
+      const result=waveStartBattle();active=true;selfId=pvpRoom.selfId||null;team=null;remote.clear();remoteShots=[];
+      showScreen('battle');playing=false;enemies=[];shots=[];summons=[];effects=[];wave=0;spawned=0;waveTarget=0;killsThisWave=0;
+      P.x=W/2;P.y=H/2;P.hp=maxHp();P.energy=maxEnergy();P.ult=0;P.invuln=0;beginWave();playing=true;
+      $('waveLabel').textContent='CO-OP WAVE · '+String(pvpRoom.difficulty||'normal').toUpperCase();
+      wavePanel.style.display='none';return result;
+    }
+    return waveStartBattle();
+  };
+
   window.addEventListener('beforeunload',()=>{if(active)send({type:'leave'});if(sharedLobbySocket&&sharedLobbySocket.readyState<2)sharedLobbySocket.close();});
 })();
