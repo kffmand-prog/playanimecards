@@ -46,11 +46,12 @@
   }
   function hideClash(){if(clashOverlay)clashOverlay.style.display='none';if(judasAudio){judasAudio.pause();judasAudio.currentTime=0;}shrineVideo(false);try{const v=document.getElementById('gojoDomainVideo');if(v){v.pause();v.classList.remove('active');}const rings=document.getElementById('gojoDomainRings');if(rings)rings.classList.remove('active');}catch(_){}}
 
+  function showPvpResult(won,reason,mode){let box=document.getElementById('acaPvpResult');if(!box){box=document.createElement('div');box.id='acaPvpResult';Object.assign(box.style,{position:'fixed',inset:'0',zIndex:'30010',display:'grid',placeItems:'center',background:'rgba(2,6,17,.88)',backdropFilter:'blur(12px)',color:'#fff',fontFamily:'system-ui',textAlign:'center',padding:'20px'});document.body.appendChild(box);}box.innerHTML='<div style="width:min(460px,94vw);padding:32px;border:1px solid '+(won?'#69e5b2':'#ef718b')+';border-radius:20px;background:linear-gradient(145deg,#172440,#080e1d);box-shadow:0 20px 80px #000b"><div style="font-size:12px;letter-spacing:.3em;color:#8bd5ff">'+String(mode).toUpperCase()+' MATCH COMPLETE</div><h1 style="font-size:clamp(32px,7vw,58px);margin:16px 0">'+(won?'VICTORY':'DEFEAT')+'</h1><p style="color:#aabbd8">'+(reason==='opponent_left'?'Your opponent left the match.':'The round has ended.')+'</p><button id="acaPvpReturn" style="margin-top:18px;padding:13px 24px;border:0;border-radius:10px;background:linear-gradient(110deg,#17618a,#6245a4);color:white;font-weight:900;cursor:pointer">RETURN TO LOBBY</button></div>';box.style.display='grid';document.getElementById('acaPvpReturn').onclick=()=>{box.style.display='none';window.returnToLobby();};}
   function onMessage(ev){
     let m;try{m=JSON.parse(ev.data);}catch(_){return;}
     if(m.type==='room_state'){(m.players||[]).forEach(p=>{if(p.id!==selfId)remote.set(p.id,{...p,renderX:p.x,renderY:p.y});});}
     if(m.type==='player_state'&&m.player){const p=m.player;if(p.id===selfId){P.hp=p.hp;}else{const old=remote.get(p.id)||{};remote.set(p.id,{...old,...p});}}
-    if(m.type==='player_hit'&&m.targetId===selfId){P.hp=m.hp;P.invuln=.18;if(P.hp<=0){playing=false;say('YOU WERE DEFEATED · Match over.');}}
+    if(m.type==='player_hit'){if(m.targetId===selfId){P.hp=m.hp;P.invuln=.18;}else{const q=remote.get(m.targetId);if(q)q.hp=m.hp;}}
     if(m.type==='player_down'){const p=remote.get(m.playerId);if(p)p.alive=false;if(m.playerId===selfId){playing=false;say('YOU WERE DEFEATED.');}}
     if(m.type==='player_left'){remote.delete(m.playerId);say('A player left the match.');}
     if(m.type==='attack_fx'&&m.playerId!==selfId){remoteShots.push({x:Number(m.x)||0,y:Number(m.y)||0,aimX:Number(m.aimX)||0,aimY:Number(m.aimY)||0,color:m.color||'#ff7896',kind:m.kind||'basic',at:performance.now(),life:m.kind==='basic'?360:520});}
@@ -64,7 +65,7 @@
     if(m.type==='domain_clash'){clearTimeout(window.__acaClashTick);hideClash();say('DOMAIN CLASH · '+(m.winnerId===selfId?'YOUR DOMAIN PREVAILED':'YOUR DOMAIN SHATTERED'));}
     if(m.type==='domain_closed'){if(m.playerId!==selfId)shrineVideo(false);}
     if(m.type==='domain_clash_cancelled'){clearTimeout(window.__acaClashTick);hideClash();say('DOMAIN CLASH CANCELLED');}
-    if(m.type==='match_over'){active=false;playing=false;say(m.winnerTeam===team&&team?'YOUR TEAM WINS!':'MATCH OVER · '+(m.reason||'round ended'));}
+    if(m.type==='match_over'){const won=m.winnerId?m.winnerId===selfId:(m.winnerTeam===team&&!!team);active=false;playing=false;send({type:'leave'});showPvpResult(won,m.reason||'elimination',m.mode||pvpRoom?.mode||'1v1');}
   }
   function attachSocket(){
     const ws=socket();if(!ws||ws.__acaHooked)return;
@@ -72,7 +73,7 @@
   }
   window.startBattle=function(){
     if(!pvpRoom)return originalStartBattle();
-    active=true;selfId=pvpRoom.selfId||null;team=pvpRoom.team||null;remote.clear();remoteShots=[];
+    const resultBox=document.getElementById('acaPvpResult');if(resultBox)resultBox.style.display='none';active=true;selfId=pvpRoom.selfId||null;team=pvpRoom.team||null;remote.clear();remoteShots=[];
     showScreen('battle');playing=true;enemies=[];shots=[];summons=[];effects=[];
     P.x=team==='A'?190:team==='B'?710:450;P.y=260;P.hp=maxHp();P.energy=maxEnergy();P.ult=0;P.invuln=0;
     waveTarget=1;spawned=0;$('waveLabel').textContent='PVP · '+String(pvpRoom.mode||'FFA').toUpperCase();
@@ -94,7 +95,7 @@
   window.draw=function(){originalDraw();if(active){drawRemoteShots();drawRemote();}};
   window.shoot=function(x,y,d=10,color='#a9eaff',speed=430,r=5){
     const result=originalShoot(x,y,d,color,speed,r);
-    if(active&&mouseDown)send({type:'attack',x,y,damage:Math.min(22,d)});
+    if(active)send({type:'attack',x,y,damage:Math.min(22,d),color});
     return result;
   };
   const originalUseSkill=window.useSkill;
@@ -126,10 +127,9 @@
     }
   };
   const originalActivate=window.activateGojoDomain;
-  if(originalActivate)window.activateGojoDomain=function(){
-    originalActivate();
-    if(active){send({type:'ability',kind:'domain',x:mouse.x,y:mouse.y});send({type:'domain_open',name:'Unlimited Void',strength:95});clearTimeout(domainStopTimer);domainStopTimer=setTimeout(()=>send({type:'domain_close'}),30000);}
-  };
+  if(originalActivate)window.activateGojoDomain=function(){originalActivate();};
+  const gojoKeyWithDomain=window.gojoSkillKey;
+  if(gojoKeyWithDomain)window.gojoSkillKey=function(k){const before=domainState;gojoKeyWithDomain(k);if(active&&k===5&&domainState&&domainState!==before){send({type:'domain_open',name:'Unlimited Void',strength:95});clearTimeout(domainStopTimer);domainStopTimer=setTimeout(()=>send({type:'domain_close'}),30000);}};
   window.returnToLobby=function(){
     if(active){send({type:'leave'});active=false;remote.clear();selfId=null;team=null;clearTimeout(domainStopTimer);hideClash();}
     return originalReturn();
