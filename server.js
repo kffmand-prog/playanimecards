@@ -25,6 +25,10 @@ const server = http.createServer((req,res) => {
     const ext = path.extname(filePath).toLowerCase();
     const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.mp3':'audio/mpeg','.mp4':'video/mp4'};
     res.writeHead(200, {'content-type':types[ext] || 'application/octet-stream','cache-control':ext==='.html' || ext==='.js' ? 'no-cache' : 'public, max-age=3600'});
+    if (path.basename(filePath) === 'index.html') {
+      const html = data.toString('utf8').replace('</script></body></html>', '</script><script src="/realtime-combat.js"></script></body></html>');
+      data = Buffer.from(html, 'utf8');
+    }
     res.end(data);
   });
 });
@@ -145,7 +149,7 @@ wss.on('connection',ws=>{
       const room=rooms.get(p.roomId); if(!room||room.finished)return;
       const now=Date.now(); if(now-p.lastState<35)return; p.lastState=now;
       p.x=clamp(m.x,15,885); p.y=clamp(m.y,15,505);
-      p.hp=clamp(m.hp,0,p.maxHp); p.alive=p.alive&&p.hp>0;
+      p.alive=p.alive&&p.hp>0;
       broadcastRoom(room,{type:'player_state',player:publicPlayer(p)},ws);
     } else if(m.type==='attack') {
       const room=rooms.get(p.roomId); if(room&&!room.finished)handleAttack(room,p,m);
