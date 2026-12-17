@@ -199,10 +199,12 @@
   const oldInteract=window.interactWorld;
   if(oldInteract)window.interactWorld=function(){oldInteract();if(worldInteract==='npc'){const actions=document.getElementById('interactActions');if(actions&&!actions.querySelector('[data-training-dojo]')){const b=document.createElement('button');b.dataset.trainingDojo='1';b.className='primary';b.textContent='🎯 TRAINING DOJO';b.onclick=()=>{closeWorldInteract();window.startTraining();};actions.appendChild(b);}}};
   let trainingMode=false,trainingRespawnTimer=null;
-  function newTrainingBot(){return {x:Math.min(840,P.x+180),y:Math.max(50,Math.min(470,P.y)),r:23,hp:1200,max:1200,speed:0,damage:0,type:'training',cd:0,flash:0,trainingBot:true,frozen:true};}
+  function newTrainingBot(){return {x:Math.min(840,P.x+180),y:Math.max(50,Math.min(470,P.y)),r:23,hp:1200,max:1200,speed:0,damage:0,type:'training',cd:0,flash:0,trainingBot:true};}
   window.startTraining=function(){trainingMode=true;active=false;remote.clear();remoteShots=[];showScreen('battle');playing=true;enemies=[];shots=[];summons=[];effects=[];spawned=0;waveTarget=Infinity;wave=0;P.x=W/2;P.y=H/2;P.hp=maxHp();P.energy=maxEnergy();P.ult=0;P.sukunaPossessed=false;P.sukunaFormTime=0;enemies.push(newTrainingBot());$('waveLabel').textContent='TRAINING · INFINITE RESPAWNS';say('TRAINING DOJO · Practice on the dummy. It respawns forever.');renderBattleUI();};
   const priorDamage=window.damageEnemy;
   if(priorDamage)window.damageEnemy=function(e,d,color){if(e&&e.trainingBot){if(e.dead)return;e.hp-=Math.max(1,d*(1+save.stats.power*.15+save.stats.magic*.1));e.flash=.12;spawnEffect(e.x,e.y,Math.max(12,d),color||'#75ddff',.22);if(e.hp<=0){e.dead=true;say('TRAINING BOT DOWN · Respawning…');clearTimeout(trainingRespawnTimer);trainingRespawnTimer=setTimeout(()=>{if(trainingMode&&playing)enemies.push(newTrainingBot());},850);}return;}return priorDamage(e,d,color);};
+  const priorHitForTraining=window.hitPlayer;
+  if(priorHitForTraining)window.hitPlayer=function(d){if(trainingMode){if(P.invuln>0)return;P.hp-=d;P.invuln=.45;if(P.hp<=0){P.hp=maxHp();P.x=W/2;P.y=H/2;say('TRAINING RESPAWN · Keep practicing!');}return;}return priorHitForTraining(d);};
   const priorUpdateForTraining=window.update;
   window.update=function(dt){priorUpdateForTraining(dt);if(trainingMode&&playing){if(!enemies.some(e=>e.trainingBot&&!e.dead)&&!trainingRespawnTimer)trainingRespawnTimer=setTimeout(()=>{trainingRespawnTimer=null;if(trainingMode&&playing)enemies.push(newTrainingBot());},850);if(enemies.some(e=>e.trainingBot&&!e.dead))clearTimeout(trainingRespawnTimer);}};
   const priorReturnForTraining=window.returnToLobby;
@@ -227,6 +229,9 @@
   const beforeSukunaUpdate=window.update;
   window.update=function(dt){beforeSukunaUpdate(dt);if(P.sukunaPossessed&&playing){P.sukunaFormTime-=dt;if(P.sukunaFormTime<=0){P.sukunaPossessed=false;P.sukunaFormTime=0;P.mode=false;say('SUKUNA’S POSSESSION HAS ENDED.');renderBattleUI();}}};
   const beforeSukunaDraw=window.draw;
+  const drawForTraining=window.draw;
+  window.draw=function(){drawForTraining();if(trainingMode){for(const b of enemies.filter(e=>e.trainingBot&&!e.dead)){ctx.save();ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('TRAINING BOT',b.x,b.y-b.r-16);ctx.restore();}}};
+
   window.draw=function(){beforeSukunaDraw();if(window.acaPlayerName&&playing){ctx.save();ctx.fillStyle='#fff';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(window.acaPlayerName.slice(0,18),P.x,P.y-25);ctx.restore();}};
 
   window.addEventListener('beforeunload',()=>{if(active)send({type:'leave'});});
