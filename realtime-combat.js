@@ -38,23 +38,36 @@
   function playSukunaVoice(){try{if(!sukunaVoice)sukunaVoice=new Audio(sukunaMp3);sukunaVoice.currentTime=0;sukunaVoice.play().catch(()=>{});}catch(_){}}
   function playGojoVoiceRemote(){try{const a=document.getElementById('gojoVoice');if(a){a.currentTime=0;a.play().catch(()=>{});}}catch(_){}}
   function shrineVideo(on){
+    const arena=document.getElementById('arena');
+    const stage=arena&&arena.parentElement;
     if(!sukunaVideo){
-      const arena=document.getElementById('arena');
-      const stage=arena&&arena.parentElement;
       sukunaVideo=document.createElement('video');
       sukunaVideo.id='sukunaDomainVideo';
       sukunaVideo.src=shrineMp4;
       sukunaVideo.playsInline=true;
+      sukunaVideo.setAttribute('playsinline','');
       sukunaVideo.preload='auto';
       sukunaVideo.muted=true;
       sukunaVideo.loop=true;
-      Object.assign(sukunaVideo.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'cover',zIndex:'0',display:'none',opacity:'0',transition:'opacity 900ms ease',pointerEvents:'none',background:'#05030a',filter:'saturate(1.35) contrast(1.08)'});
-      if(stage&&arena)stage.insertBefore(sukunaVideo,arena);
-      else document.body.appendChild(sukunaVideo);
+      sukunaVideo.autoplay=true;
+      sukunaVideo.disablePictureInPicture=true;
+      Object.assign(sukunaVideo.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'cover',zIndex:'1',display:'none',opacity:'0',transition:'opacity 900ms ease',pointerEvents:'none',background:'#05030a',filter:'saturate(1.35) contrast(1.08)'});
     }
+    if(stage&&arena){
+      stage.style.position='relative';
+      stage.style.isolation='isolate';
+      stage.style.background='transparent';
+      arena.style.position='relative';
+      arena.style.zIndex='2';
+      arena.style.background='transparent';
+      if(sukunaVideo.parentElement!==stage)stage.insertBefore(sukunaVideo,arena);
+    }else if(!sukunaVideo.isConnected)document.body.appendChild(sukunaVideo);
     if(on){
-      sukunaVideo.style.display='block';sukunaVideo.style.opacity='0';
-      if(sukunaVideo.paused){try{sukunaVideo.currentTime=0;}catch(_){}sukunaVideo.play().catch(()=>{});}
+      sukunaVideo.style.display='block';
+      sukunaVideo.style.opacity='0';
+      try{sukunaVideo.currentTime=0;}catch(_){}
+      const playback=sukunaVideo.play();
+      if(playback&&playback.catch)playback.catch(()=>{});
       requestAnimationFrame(()=>{if(sukunaVideo)sukunaVideo.style.opacity='1';});
     }else{
       sukunaVideo.style.opacity='0';
