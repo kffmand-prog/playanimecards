@@ -558,5 +558,25 @@
     coopPriorUpdate(dt);
     if(sharedWave)enemies=serverEnemies;
   };
+  // Final PvP overlay: draw the dummy after every other draw wrapper so it cannot be hidden by later wrappers.
+  const drawWithDummyOverlay=window.draw;
+  window.draw=function(){
+    drawWithDummyOverlay();
+    if(!active||!pvpRoom||!playing||pvpRoom.mode==='wave')return;
+    const bot=enemies.find(e=>e.trainingBot&&!e.dead);
+    if(!bot)return;
+    ctx.save();
+    ctx.shadowBlur=22;ctx.shadowColor='#42e8ff';
+    ctx.fillStyle='#17364b';ctx.strokeStyle='#9cf4ff';ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(bot.x,bot.y,bot.r,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.shadowBlur=0;ctx.fillStyle='#dffaff';
+    ctx.fillRect(bot.x-8,bot.y-10,16,20);
+    ctx.fillRect(bot.x-17,bot.y-5,34,7);
+    ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.textAlign='center';
+    ctx.fillText('TRAINING DUMMY',bot.x,bot.y-bot.r-18);
+    ctx.fillStyle='#18202b';ctx.fillRect(bot.x-32,bot.y-bot.r-12,64,6);
+    ctx.fillStyle='#4de6ff';ctx.fillRect(bot.x-32,bot.y-bot.r-12,64*Math.max(0,bot.hp/bot.max),6);
+    ctx.restore();
+  };
   window.addEventListener('beforeunload',()=>{if(active)send({type:'leave'});if(sharedLobbySocket&&sharedLobbySocket.readyState<2)sharedLobbySocket.close();});
 })();
