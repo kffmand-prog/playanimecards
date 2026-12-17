@@ -105,6 +105,7 @@
     if(m.type==='wave_over'&&pvpRoom?.mode==='wave'){playing=false;active=false;say('CO-OP WAVE ENDED · '+(m.reason==='party_defeated'?'PARTY DEFEATED':'ROOM ENDED'));}
     if(m.type==='room_state'){(m.players||[]).forEach(p=>{if(p.id!==selfId)remote.set(p.id,{...p,renderX:p.x,renderY:p.y});});}
     if(m.type==='player_state'&&m.player){const p=m.player;if(p.id===selfId){P.hp=p.hp;}else{const old=remote.get(p.id)||{};remote.set(p.id,{...old,...p});}}
+    if(m.type==='ult_charge'){P.ult=clamp(P.ult+(Number(m.amount)||0),0,100);renderBattleUI();}
     if(m.type==='player_hit'){if(m.targetId===selfId){P.hp=m.hp;P.invuln=.18;}else{const q=remote.get(m.targetId);if(q)q.hp=m.hp;}}
     if(m.type==='player_down'){const p=remote.get(m.playerId);if(p)p.alive=false;if(m.playerId===selfId){playing=false;say('YOU WERE DEFEATED.');}}
     if(m.type==='player_left'){remote.delete(m.playerId);say('A player left the match.');}
@@ -266,7 +267,7 @@
   function newTrainingBot(){return {x:Math.min(840,P.x+180),y:Math.max(50,Math.min(470,P.y)),r:23,hp:1200,max:1200,speed:0,damage:0,type:'training',cd:0,flash:0,trainingBot:true};}
   window.startTraining=function(){trainingMode=true;active=false;pvpRoom=null;try{if(pvpSocket&&pvpSocket.readyState<2)pvpSocket.close();}catch(_){}pvpSocket=null;remote.clear();remoteShots=[];showScreen('battle');playing=true;enemies=[];shots=[];summons=[];effects=[];spawned=0;waveTarget=Infinity;wave=0;P.x=W/2;P.y=H/2;P.hp=maxHp();P.energy=maxEnergy();P.ult=0;P.sukunaPossessed=false;P.sukunaFormTime=0;enemies.push(newTrainingBot());$('waveLabel').textContent='TRAINING · INFINITE RESPAWNS';say('TRAINING DOJO · Practice on the dummy. It respawns forever.');renderBattleUI();};
   const priorDamage=window.damageEnemy;
-  if(priorDamage)window.damageEnemy=function(e,d,color){if(e&&e.trainingBot){if(e.dead)return;e.hp-=Math.max(1,d*(1+save.stats.power*.15+save.stats.magic*.1));e.flash=.12;spawnEffect(e.x,e.y,Math.max(12,d),color||'#75ddff',.22);if(e.hp<=0){e.dead=true;say('TRAINING DUMMY DOWN · Respawning…');clearTimeout(trainingRespawnTimer);trainingRespawnTimer=setTimeout(()=>{if(playing&&(trainingMode||active&&pvpRoom))enemies.push(newTrainingBot());else trainingRespawnTimer=null;},850);}return;}return priorDamage(e,d,color);};
+  if(priorDamage)window.damageEnemy=function(e,d,color){if(e&&e.trainingBot){if(e.dead)return;e.hp-=Math.max(1,d*(1+save.stats.power*.15+save.stats.magic*.1));P.ult=clamp(P.ult+(e.hp<=0?12:3),0,100);e.flash=.12;spawnEffect(e.x,e.y,Math.max(12,d),color||'#75ddff',.22);renderBattleUI();if(e.hp<=0){e.dead=true;say('TRAINING DUMMY DOWN · Respawning…');clearTimeout(trainingRespawnTimer);trainingRespawnTimer=setTimeout(()=>{if(playing&&(trainingMode||active&&pvpRoom))enemies.push(newTrainingBot());else trainingRespawnTimer=null;},850);}return;}return priorDamage(e,d,color);};
   const priorHitForTraining=window.hitPlayer;
   if(priorHitForTraining)window.hitPlayer=function(d){if(trainingMode){if(P.invuln>0)return;P.hp-=d;P.invuln=.45;if(P.hp<=0){P.hp=maxHp();P.x=W/2;P.y=H/2;say('TRAINING RESPAWN · Keep practicing!');}return;}return priorHitForTraining(d);};
   const priorUpdateForTraining=window.update;
