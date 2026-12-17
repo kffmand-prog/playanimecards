@@ -402,6 +402,13 @@
     }
   };
 
+  // Also play the verified Sukuna expansion clip in solo/survival, not only network matches.
+  const domainBeforeSukunaClip=window.domain;
+  window.domain=function(name,desc,duration){
+    const result=domainBeforeSukunaClip(name,desc,duration);
+    if(/sukuna|malevolent shrine/i.test(String(name||''))){playSukunaVoice();shrineVideo(true);}
+    return result;
+  };
   // Survival difficulty applies a matching enemy-health multiplier and per-wave coin bonus.
   const difficultyDefs={easy:{hp:.75,reward:5},normal:{hp:1,reward:12},hard:{hp:1.35,reward:25},nightmare:{hp:1.8,reward:45}};
   let acaDifficulty=localStorage.getItem('aca-wave-difficulty')||'normal';
@@ -427,9 +434,10 @@
   function waveSocket(){return typeof pvpSocket!=='undefined'&&pvpSocket&&pvpSocket.readyState===1?pvpSocket:null;}
   function sendWave(data){const ws=waveSocket();if(!ws){say('Open the Arena menu first to connect.');return false;}ws.send(JSON.stringify({...data,name:window.acaPlayerName||'Player',character:card().id,color:card().color,maxHp:maxHp()}));return true;}
   const wavePanel=document.createElement('div');wavePanel.id='acaWavePanel';
-  wavePanel.innerHTML='<div style="font-weight:900;letter-spacing:.12em">CO-OP WAVE QUEUE</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><label>Players <select id="acaWaveLimit"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label><label>Difficulty <select id="acaWaveDifficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option><option value="nightmare">Nightmare</option></select></label></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button id="acaWaveHost">HOST WAVE</button><input id="acaWaveCode" maxlength="6" placeholder="ROOM CODE" style="width:100px;text-transform:uppercase"><button id="acaWaveJoin">JOIN</button><button id="acaWaveRefresh">REFRESH</button><button id="acaWaveStart" disabled>START WAVE</button></div><div id="acaWaveInfo" style="margin-top:9px;font-size:11px;color:#a9c6e7">Host a room or enter a room code to join.</div><div id="acaWaveRooms" style="margin-top:8px"></div>';
+  wavePanel.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;font-weight:900;letter-spacing:.12em">CO-OP WAVE QUEUE<button id="acaWaveClose" aria-label="Close">✕</button></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><label>Players <select id="acaWaveLimit"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label><label>Difficulty <select id="acaWaveDifficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option><option value="nightmare">Nightmare</option></select></label></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button id="acaWaveHost">HOST WAVE</button><input id="acaWaveCode" maxlength="6" placeholder="ROOM CODE" style="width:100px;text-transform:uppercase"><button id="acaWaveJoin">JOIN</button><button id="acaWaveRefresh">REFRESH</button><button id="acaWaveStart" disabled>START WAVE</button></div><div id="acaWaveInfo" style="margin-top:9px;font-size:11px;color:#a9c6e7">Host a room or enter a room code to join.</div><div id="acaWaveRooms" style="margin-top:8px"></div>';
   Object.assign(wavePanel.style,{display:'none',position:'fixed',left:'50%',top:'50%',transform:'translate(-50%,-50%)',zIndex:'30020',width:'min(520px,94vw)',maxHeight:'80dvh',overflowY:'auto',padding:'18px',border:'1px solid #69b7eb',borderRadius:'16px',background:'#081426f5',color:'white',font:'13px system-ui',boxShadow:'0 20px 80px #000b'});
   document.body.appendChild(wavePanel);
+  document.getElementById('acaWaveClose').onclick=()=>wavePanel.style.display='none';
   const waveStyle=document.createElement('style');waveStyle.textContent='#acaWavePanel button,#acaWavePanel select,#acaWavePanel input{padding:8px;border-radius:8px;border:1px solid #5986ad;background:#142a49;color:#fff}#acaWavePanel button{font-weight:900;cursor:pointer}';document.head.appendChild(waveStyle);
   function refreshWaveRooms(){sendWave({type:'wave_list'});}
   document.getElementById('acaWaveHost').onclick=()=>sendWave({type:'wave_host',maxPlayers:Number(document.getElementById('acaWaveLimit').value),difficulty:document.getElementById('acaWaveDifficulty').value});
