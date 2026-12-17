@@ -43,17 +43,17 @@
       sukunaVideo.preload='auto';
       sukunaVideo.muted=true;
       sukunaVideo.loop=true;
-      Object.assign(sukunaVideo.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'cover',zIndex:'0',display:'none',pointerEvents:'none',background:'#05030a',filter:'saturate(1.35) contrast(1.08)'});
+      Object.assign(sukunaVideo.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'cover',zIndex:'0',display:'none',opacity:'0',transition:'opacity 900ms ease',pointerEvents:'none',background:'#05030a',filter:'saturate(1.35) contrast(1.08)'});
       if(stage&&arena)stage.insertBefore(sukunaVideo,arena);
       else document.body.appendChild(sukunaVideo);
     }
     if(on){
-      sukunaVideo.style.display='block';
+      sukunaVideo.style.display='block';sukunaVideo.style.opacity='0';
       if(sukunaVideo.paused){try{sukunaVideo.currentTime=0;}catch(_){}sukunaVideo.play().catch(()=>{});}
+      requestAnimationFrame(()=>{if(sukunaVideo)sukunaVideo.style.opacity='1';});
     }else{
-      sukunaVideo.pause();
-      sukunaVideo.style.display='none';
-      try{sukunaVideo.currentTime=0;}catch(_){}
+      sukunaVideo.style.opacity='0';
+      setTimeout(()=>{if(sukunaVideo&&sukunaVideo.style.opacity==='0'){sukunaVideo.pause();sukunaVideo.style.display='none';try{sukunaVideo.currentTime=0;}catch(_){}}},950);
     }
   }
   function showClash(text){
@@ -110,7 +110,7 @@
   }
   window.startBattle=function(){
     if(!pvpRoom)return originalStartBattle();
-    const resultBox=document.getElementById('acaPvpResult');if(resultBox)resultBox.style.display='none';active=true;selfId=pvpRoom.selfId||null;team=pvpRoom.team||null;remote.clear();remoteShots=[];
+    const resultBox=document.getElementById('acaPvpResult');if(resultBox)resultBox.style.display='none';active=true;window.__acaPvpActive=pvpRoom.mode!=='wave';selfId=pvpRoom.selfId||null;team=pvpRoom.team||null;remote.clear();remoteShots=[];
     showScreen('battle');playing=true;enemies=[];shots=[];summons=[];effects=[];
     P.x=team==='A'?190:team==='B'?710:450;P.y=260;P.hp=maxHp();P.energy=maxEnergy();P.ult=0;P.invuln=0;
     waveTarget=1;spawned=0;$('waveLabel').textContent='PVP · '+String(pvpRoom.mode||'FFA').toUpperCase();
@@ -174,7 +174,7 @@
   if(gojoKeyWithDomain)window.gojoSkillKey=function(k){const before=domainState;gojoKeyWithDomain(k);if(active&&k===5&&domainState&&domainState!==before){send({type:'domain_open',name:'Unlimited Void',strength:95});clearTimeout(domainStopTimer);domainStopTimer=setTimeout(()=>send({type:'domain_close'}),30000);}};
   window.returnToLobby=function(){
     if(active)send({type:'leave'});
-    active=false;remote.clear();remoteShots=[];selfId=null;team=null;pvpRoom=null;
+    active=false;window.__acaPvpActive=false;remote.clear();remoteShots=[];selfId=null;team=null;pvpRoom=null;
     clearTimeout(domainStopTimer);hideClash();
     try{if(pvpSocket&&pvpSocket.readyState<2)pvpSocket.close();}catch(_){}
     pvpSocket=null;pvpQueueMode=null;
@@ -344,7 +344,7 @@
   function lobbyProfile(){
     let chosen=roster.find(c=>c.id===save.equipped);
     if(!chosen){chosen=roster.find(c=>save.owned.includes(c.id))||roster[0];if(chosen){save.equipped=chosen.id;persist();}}
-    return {name:window.acaPlayerName||'Player',level:save.level,character:chosen?.id||'gojo',color:chosen?.color||'#8bd5ff',initials:chosen?.initials||'P',x:lobbyPos.x,y:lobbyPos.y};
+    let lobbyKey='';try{lobbyKey=localStorage.getItem('aca-lobby-key')||'';if(!lobbyKey){lobbyKey='aca-'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('aca-lobby-key',lobbyKey);}}catch(_){}return {clientKey:lobbyKey,name:window.acaPlayerName||'Player',level:save.level,character:chosen?.id||'gojo',color:chosen?.color||'#8bd5ff',initials:chosen?.initials||'P',x:lobbyPos.x,y:lobbyPos.y};
   }
   function connectSharedLobby(){
     if(sharedLobbySocket&&(sharedLobbySocket.readyState===WebSocket.OPEN||sharedLobbySocket.readyState===WebSocket.CONNECTING))return;
@@ -381,6 +381,18 @@
       if((typeof domainState==='undefined'||!domainState)&&typeof window.activateGojoDomain==='function')window.activateGojoDomain();
       if((typeof domainState==='undefined'||!domainState)&&typeof window.domain==='function')window.domain('Unlimited Void','Gojo expands Unlimited Void.',8);
     }catch(err){console.error('Gojo domain hotkey:',err);}
+  },true);
+
+  // Capture Sukuna's domain/wheel hotkeys before the legacy 1-3-only handler.
+  window.addEventListener('keydown',e=>{
+    if(e.repeat||!playing||!P.sukunaPossessed||!card().id.startsWith('sukuna-'))return;
+    const key=e.key;
+    if(key==='4'){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(card().id==='sukuna-yuji')window.useSkill(3);else window.useSkill(3);
+    }else if(key==='5'&&card().id==='sukuna-megumi'){
+      e.preventDefault();e.stopImmediatePropagation();window.useSkill(4);
+    }
   },true);
 
   // Mobile movement stick and touch combat buttons.
@@ -476,8 +488,9 @@
   };
 
   // Wave room panel: host configures a capped party; players join by room code.
+  let wavePending=[];
   function waveSocket(){return typeof pvpSocket!=='undefined'&&pvpSocket&&pvpSocket.readyState===1?pvpSocket:null;}
-  function sendWave(data){const ws=waveSocket();if(!ws){say('Open the Arena menu first to connect.');return false;}ws.send(JSON.stringify({...data,name:window.acaPlayerName||'Player',character:card().id,color:card().color,maxHp:maxHp()}));return true;}
+  function sendWave(data){let ws=waveSocket();const payload={...data,name:window.acaPlayerName||'Player',character:card().id,color:card().color,maxHp:maxHp()};if(!ws){if(!pvpSocket||pvpSocket.readyState>1){try{pvpSocket=new WebSocket(window.PVP_SERVER_URL||((location.protocol==='https:'?'wss://':'ws://')+location.host));}catch(_){say('Could not connect to the wave server.');return false;}}wavePending.push(payload);pvpSocket.addEventListener('open',()=>{const activeSocket=pvpSocket;while(wavePending.length&&activeSocket.readyState===1)activeSocket.send(JSON.stringify(wavePending.shift()));waveMessages();},{once:true});say('Connecting to Co-op Waves…');return true;}ws.send(JSON.stringify(payload));return true;}
   const wavePanel=document.createElement('div');wavePanel.id='acaWavePanel';
   wavePanel.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;font-weight:900;letter-spacing:.12em">CO-OP WAVE QUEUE<button id="acaWaveClose" aria-label="Close">✕</button></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><label>Players <select id="acaWaveLimit"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label><label>Difficulty <select id="acaWaveDifficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option><option value="nightmare">Nightmare</option></select></label></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button id="acaWaveHost">HOST WAVE</button><input id="acaWaveCode" maxlength="6" placeholder="ROOM CODE" style="width:100px;text-transform:uppercase"><button id="acaWaveJoin">JOIN</button><button id="acaWaveRefresh">REFRESH</button><button id="acaWaveStart" disabled>START WAVE</button></div><div id="acaWaveInfo" style="margin-top:9px;font-size:11px;color:#a9c6e7">Host a room or enter a room code to join.</div><div id="acaWaveRooms" style="margin-top:8px"></div>';
   Object.assign(wavePanel.style,{display:'none',position:'fixed',left:'50%',top:'50%',transform:'translate(-50%,-50%)',zIndex:'30020',width:'min(520px,94vw)',maxHeight:'80dvh',overflowY:'auto',padding:'18px',border:'1px solid #69b7eb',borderRadius:'16px',background:'#081426f5',color:'white',font:'13px system-ui',boxShadow:'0 20px 80px #000b'});
@@ -489,8 +502,9 @@
   document.getElementById('acaWaveJoin').onclick=()=>sendWave({type:'wave_join',roomId:document.getElementById('acaWaveCode').value.trim().toUpperCase()});
   document.getElementById('acaWaveRefresh').onclick=refreshWaveRooms;
   document.getElementById('acaWaveStart').onclick=()=>sendWave({type:'wave_start',roomId:window.__acaWaveRoomId});
-  const waveGate=window.openPvpArenaGate;
-  if(waveGate)window.openPvpArenaGate=function(){const r=waveGate();wavePanel.style.display='block';refreshWaveRooms();return r;};
+  window.openCoopWavePanel=function(){wavePanel.style.display='block';refreshWaveRooms();};
+  const baseRiftMenu=window.openRiftMenu;
+  if(baseRiftMenu)window.openRiftMenu=function(){const r=baseRiftMenu();const actions=document.getElementById('interactActions');if(actions&&!document.getElementById('acaOpenWaves')){const b=document.createElement('button');b.id='acaOpenWaves';b.textContent='CO-OP WAVES';b.onclick=window.openCoopWavePanel;actions.appendChild(b);}return r;};
   const waveMessages=()=>{const ws=waveSocket();if(ws&&!ws.__acaWaveHooked){ws.__acaWaveHooked=true;ws.addEventListener('message',ev=>{let m;try{m=JSON.parse(ev.data);}catch(_){return;}
     if(m.type==='wave_host_changed'){document.getElementById('acaWaveStart').disabled=m.hostId!==selfId;document.getElementById('acaWaveInfo').textContent='Host changed · '+(m.players||[]).length+'/'+(m.maxPlayers||5)+' · '+(m.difficulty||'normal');}
     if(m.type==='wave_room_created'){selfId=m.selfId||selfId;window.__acaWaveRoomId=m.roomId;document.getElementById('acaWaveCode').value=m.roomId;document.getElementById('acaWaveStart').disabled=false;document.getElementById('acaWaveInfo').textContent='Room '+m.roomId+' · Host · 1/'+m.maxPlayers+' · '+m.difficulty;}
