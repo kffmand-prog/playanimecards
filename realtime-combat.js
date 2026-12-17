@@ -82,7 +82,7 @@
       try{if(!judasAudio)judasAudio=new Audio(judasMp3);judasAudio.currentTime=0;judasAudio.loop=true;judasAudio.play().catch(()=>{});}catch(_){}
       showDomainClashScene();showClash('GOJO VS SUKUNA · DOMAIN CLASH · 3');let count=3;const tick=()=>{if(count>1){count--;showClash('GOJO VS SUKUNA · DOMAIN CLASH · '+count);window.__acaClashTick=setTimeout(tick,1000);}};window.__acaClashTick=setTimeout(tick,1000);
     }
-    if(m.type==='domain_clash'){clearTimeout(window.__acaClashTick);clearTimeout(window.__acaDomainSceneTimer);const scene=document.getElementById('aca-domain-split');if(scene)scene.style.display='none';hideClash();say('DOMAIN CLASH · '+(m.winnerId===selfId?'YOUR DOMAIN PREVAILED':'YOUR DOMAIN SHATTERED'));}
+    if(m.type==='domain_clash'){clearTimeout(window.__acaClashTick);clearTimeout(window.__acaDomainSceneTimer);const scene=document.getElementById('aca-domain-split');if(scene)scene.style.display='none';if(typeof domainState!=='undefined'&&domainState&&typeof endDomain==='function')endDomain();hideClash();say('DOMAIN CLASH · '+(m.winnerId===selfId?'YOUR DOMAIN PREVAILED':'YOUR DOMAIN SHATTERED'));}
     if(m.type==='domain_closed'){if(m.playerId!==selfId)shrineVideo(false);}
     if(m.type==='domain_slash'&&m.targetId===selfId){spawnEffect(m.x,m.y,42,'#ff526c',.18);}
     if(m.type==='domain_clash_cancelled'){clearTimeout(window.__acaClashTick);hideClash();say('DOMAIN CLASH CANCELLED');}
@@ -248,7 +248,7 @@
   window.renderBattleUI=function(){priorBattleUI();const c=card();if(!c.id.startsWith('sukuna-'))return;const list=sukunaSkills();$('battleCharacter').textContent='Equipped: '+c.name+(P.sukunaPossessed?' · SUKUNA AWAKENED':'');$('skills').innerHTML=list.map((sk,i)=>'<button class="skill" onclick="useSkill('+i+')"><b>'+(i+1)+' · '+sk[0]+'</b><small>'+sk[1]+'</small><small>Cost '+sk[2]+' energy</small></button>').join('')+'<button class="skill" onclick="ultimate()"><b>G · '+(P.sukunaPossessed?'AWAKENED':'SUKUNA AWAKENING')+'</b><small>'+(P.sukunaPossessed?'Possession active':'Requires full ultimate meter')+'</small></button>';$('modeLabel').textContent=P.sukunaPossessed?'SUKUNA POSSESSION · '+Math.ceil(P.sukunaFormTime)+'s':c.name.toUpperCase()+' · BASE FORM';};
   const priorEquip=window.equip;if(priorEquip)window.equip=function(id){P.sukunaPossessed=false;P.sukunaFormTime=0;return priorEquip(id);};
   const priorSkill=window.useSkill;
-  window.useSkill=function(i){const c=card();if(!c.id.startsWith('sukuna-'))return priorSkill(i);const list=sukunaSkills(),sk=list[i];if(!playing||!sk||P.energy<sk[2]){say('Not enough energy.');return;}P.energy-=sk[2];questTick('skills');const a=angle(P,mouse);if(P.sukunaPossessed){if(i===0)shoot(mouse.x,mouse.y,48,'#ff557d',680,9);else if(i===1)shoot(mouse.x,mouse.y,78,'#ff9b42',390,18);else if(i===2){P.x=clamp(P.x+Math.cos(a)*150,15,W-15);P.y=clamp(P.y+Math.sin(a)*150,15,H-15);enemies.filter(e=>dist(e,P)<105).forEach(e=>damageEnemy(e,55,'#ff557d'));spawnEffect(P.x,P.y,100,'#ff557d',.4);}else if(i===3){if(c.id!=='sukuna-megumi'){say('Only the Megumi vessel can summon Mahoraga.');return;}summons.push({x:P.x+35,y:P.y-25,t:16,cd:0,kind:'mahoraga',adapt:0,spin:0});mahWheel=1;}else domain('Malevolent Shrine','Sukuna unleashes his slashing domain.',6);}else if(c.id==='sukuna-yuji'){if(i===0){P.x=clamp(P.x+Math.cos(a)*55,15,W-15);P.y=clamp(P.y+Math.sin(a)*55,15,H-15);enemies.filter(e=>dist(e,P)<85).forEach(e=>damageEnemy(e,32,'#ff7b87'));}else if(i===1)enemies.filter(e=>dist(e,P)<145).forEach(e=>damageEnemy(e,42,'#ff557d'));else shoot(mouse.x,mouse.y,58,'#ffcbcb',540,12);}else{if(i===0){summons.push({x:P.x-8,y:P.y-20,t:10,cd:0,kind:'dog'},{x:P.x+8,y:P.y-20,t:10,cd:0,kind:'dog'});}else if(i===1){enemies.filter(e=>dist(e,mouse)<165).forEach(e=>damageEnemy(e,38,'#b7eaff'));spawnEffect(mouse.x,mouse.y,130,'#9eeaff');}else if(i===2){say('Mahoraga is not part of Megumi’s base kit. Awaken Sukuna to use the wheel.');}else domain('Chimera Shadow Garden','Megumi expands his shadow domain.',5);}if(active&&!(i===4&&P.sukunaPossessed)&&!(c.id==='sukuna-megumi'&&i===3))send({type:'ability',kind:'skill_'+i,x:mouse.x,y:mouse.y});say(sk[0]+' activated!');renderBattleUI();};
+  window.useSkill=function(i){const c=card();if(!c.id.startsWith('sukuna-'))return priorSkill(i);const list=sukunaSkills(),sk=list[i];if(!playing||!sk||P.energy<sk[2]){say('Not enough energy.');return;}P.energy-=sk[2];questTick('skills');const a=angle(P,mouse);if(P.sukunaPossessed){if(i===0)shoot(mouse.x,mouse.y,48,'#ff557d',680,9);else if(i===1)shoot(mouse.x,mouse.y,78,'#ff9b42',390,18);else if(i===2){P.x=clamp(P.x+Math.cos(a)*150,15,W-15);P.y=clamp(P.y+Math.sin(a)*150,15,H-15);enemies.filter(e=>dist(e,P)<105).forEach(e=>damageEnemy(e,55,'#ff557d'));spawnEffect(P.x,P.y,100,'#ff557d',.4);}else if(i===3&&c.id==='sukuna-megumi'){P.mahoragaWheelUntil=performance.now()+16000;P.mahoragaAdaptations=0;mahWheel=1;say('MAHORAGA ADAPTATION WHEEL ACTIVATED ABOVE YOUR HEAD.');}else if(i===3&&c.id==='sukuna-yuji'){say('Yuji vessel: use 5 for Malevolent Shrine.');}else if(i===4)domain('Malevolent Shrine','Sukuna unleashes his slashing domain.',30);}else if(c.id==='sukuna-yuji'){if(i===0){P.x=clamp(P.x+Math.cos(a)*55,15,W-15);P.y=clamp(P.y+Math.sin(a)*55,15,H-15);enemies.filter(e=>dist(e,P)<85).forEach(e=>damageEnemy(e,32,'#ff7b87'));}else if(i===1)enemies.filter(e=>dist(e,P)<145).forEach(e=>damageEnemy(e,42,'#ff557d'));else shoot(mouse.x,mouse.y,58,'#ffcbcb',540,12);}else{if(i===0){summons.push({x:P.x-8,y:P.y-20,t:10,cd:0,kind:'dog'},{x:P.x+8,y:P.y-20,t:10,cd:0,kind:'dog'});}else if(i===1){enemies.filter(e=>dist(e,mouse)<165).forEach(e=>damageEnemy(e,38,'#b7eaff'));spawnEffect(mouse.x,mouse.y,130,'#9eeaff');}else if(i===2){say('Mahoraga is not part of Megumi’s base kit. Awaken Sukuna to use the wheel.');}else domain('Chimera Shadow Garden','Megumi expands his shadow domain.',5);}if(active&&!(i===4&&P.sukunaPossessed)&&!(c.id==='sukuna-megumi'&&i===3))send({type:'ability',kind:'skill_'+i,x:mouse.x,y:mouse.y});say(sk[0]+' activated!');renderBattleUI();};
   const priorUltimate=window.ultimate;
   window.ultimate=function(){const c=card();if(!c.id.startsWith('sukuna-'))return priorUltimate();if(!playing||P.ult<100||P.sukunaPossessed){say(P.sukunaPossessed?'Sukuna is already possessing this vessel.':'Ultimate requires a full 100% meter.');return;}P.ult=0;P.sukunaPossessed=true;P.sukunaFormTime=30;P.mode=true;questTick('skills');say('SUKUNA POSSESSES THE '+(c.id==='sukuna-megumi'?'MEGUMI':'YUJI')+' VESSEL!');if(active)send({type:'ability',kind:'ultimate',x:mouse.x,y:mouse.y});renderBattleUI();};
   const beforeSukunaUpdate=window.update;
@@ -401,17 +401,16 @@
   // Show Mahoraga's wheel above the shikigami and rotate it on R.
   let acaWheelAngle=0,acaAdaptations=0;
   window.addEventListener('keydown',e=>{
-    if(e.repeat||e.key.toLowerCase()!=='r'||!playing||card().id!=='sukuna-megumi'||!P.sukunaPossessed)return;
-    const m=summons.find(q=>q.kind==='mahoraga');if(!m)return;
-    e.preventDefault();acaAdaptations++;acaWheelAngle+=Math.PI/2;m.adapt=(m.adapt||0)+1;m.spin=acaWheelAngle;
+    if(e.repeat||e.key.toLowerCase()!=='r'||!playing||card().id!=='sukuna-megumi'||!P.sukunaPossessed||!(P.mahoragaWheelUntil>performance.now()))return;
+    e.preventDefault();acaAdaptations++;acaWheelAngle+=Math.PI/2;P.mahoragaAdaptations=acaAdaptations;
     say('MAHORAGA ADAPTS · '+acaAdaptations);
   },true);
   const wheelDraw=window.draw;
   window.draw=function(){
     wheelDraw();
-    if(!playing||card().id!=='sukuna-megumi'||!P.sukunaPossessed)return;
-    for(const m of summons.filter(q=>q.kind==='mahoraga')){
-      const x=m.x,y=m.y-34;ctx.save();ctx.translate(x,y);ctx.rotate(acaWheelAngle);
+    if(!playing||card().id!=='sukuna-megumi'||!P.sukunaPossessed||!(P.mahoragaWheelUntil>performance.now()))return;
+    {
+      const x=P.x,y=P.y-48;ctx.save();ctx.translate(x,y);ctx.rotate(acaWheelAngle);
       ctx.shadowBlur=14;ctx.shadowColor='#ffd66e';ctx.strokeStyle='#ffe39a';ctx.fillStyle='#7b4b22';ctx.lineWidth=4;
       ctx.beginPath();ctx.arc(0,0,14,0,Math.PI*2);ctx.fill();ctx.stroke();
       for(let i=0;i<8;i++){ctx.rotate(Math.PI/4);ctx.fillStyle='#fff0b0';ctx.fillRect(-2,-23,4,10);}
@@ -423,9 +422,17 @@
   const domainBeforeSukunaClip=window.domain;
   window.domain=function(name,desc,duration){
     const result=domainBeforeSukunaClip(name,desc,duration);
-    if(/sukuna|malevolent shrine/i.test(String(name||''))){playSukunaVoice();shrineVideo(true);}
+    if(card().id.startsWith('sukuna-')&&P.sukunaPossessed&&/sukuna|malevolent shrine/i.test(String(name||''))){playSukunaVoice();shrineVideo(true);}
     return result;
   };
+  // Sukuna's 5 key opens Malevolent Shrine only after the vessel's ultimate awakens Sukuna.
+  window.addEventListener('keydown',e=>{
+    if(e.repeat||e.key!=='5'||!playing||!card().id.startsWith('sukuna-')||!P.sukunaPossessed)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(typeof domainState!=='undefined'&&domainState)return;
+    window.domain('Malevolent Shrine','Sukuna expands Malevolent Shrine.',30);
+  },true);
+
   // Survival difficulty applies a matching enemy-health multiplier and per-wave coin bonus.
   const difficultyDefs={easy:{hp:.75,reward:5},normal:{hp:1,reward:12},hard:{hp:1.35,reward:25},nightmare:{hp:1.8,reward:45}};
   let acaDifficulty=localStorage.getItem('aca-wave-difficulty')||'normal';
