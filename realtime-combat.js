@@ -301,5 +301,36 @@
     requestAnimationFrame(()=>{try{if(typeof drawLobby==='function')drawLobby(performance.now());}catch(e){console.error('Lobby restore:',e);}});
     return result;
   };
-  window.addEventListener('beforeunload',()=>{if(active)send({type:'leave'});});
+
+  // Dedicated always-on connection for the shared lobby.
+  let sharedLobbySocket=null,sharedLobbyRetry=null;
+  function lobbyProfile(){
+    let chosen=roster.find(c=>c.id===save.equipped);
+    if(!chosen){chosen=roster.find(c=>save.owned.includes(c.id))||roster[0];if(chosen){save.equipped=chosen.id;persist();}}
+    return {name:window.acaPlayerName||'Player',level:save.level,character:chosen?.id||'gojo',color:chosen?.color||'#8bd5ff',initials:chosen?.initials||'P',x:lobbyPos.x,y:lobbyPos.y};
+  }
+  function connectSharedLobby(){
+    if(sharedLobbySocket&&(sharedLobbySocket.readyState===WebSocket.OPEN||sharedLobbySocket.readyState===WebSocket.CONNECTING))return;
+    try{sharedLobbySocket=new WebSocket(window.PVP_SERVER_URL);}catch(e){sharedLobbyRetry=setTimeout(connectSharedLobby,2500);return;}
+    sharedLobbySocket.onopen=()=>sharedLobbySocket.send(JSON.stringify({type:'lobby_join',...lobbyProfile()}));
+    sharedLobbySocket.onmessage=e=>{
+      let m;try{m=JSON.parse(e.data);}catch(_){return;}
+      if(m.type==='lobby_state'){remoteLobbyPlayers.clear();(m.players||[]).forEach(p=>{if(p.id!==m.selfId)remoteLobbyPlayers.set(p.id,p);});}
+      else if(m.type==='lobby_player'&&m.player&&m.player.id!==m.selfId)remoteLobbyPlayers.set(m.player.id,m.player);
+      else if(m.type==='lobby_leave')remoteLobbyPlayers.delete(m.id);
+    };
+    sharedLobbySocket.onclose=()=>{sharedLobbySocket=null;clearTimeout(sharedLobbyRetry);sharedLobbyRetry=setTimeout(connectSharedLobby,1800);};
+    sharedLobbySocket.onerror=()=>{try{sharedLobbySocket.close();}catch(_){}};
+  }
+  connectSharedLobby();
+  const sharedLobbyDraw=window.drawLobby;
+  if(sharedLobbyDraw)window.drawLobby=function(t){
+    sharedLobbyDraw(t);
+    if(sharedLobbySocket&&sharedLobbySocket.readyState===WebSocket.OPEN&&performance.now()-(window.__acaSharedLobbyAt||0)>100){
+      window.__acaSharedLobbyAt=performance.now();
+      sharedLobbySocket.send(JSON.stringify({type:'lobby_move',...lobbyProfile()}));
+    }
+  };
+
+  window.addEventListener('beforeunload',()=>{if(active)send({type:'leave'});if(sharedLobbySocket&&sharedLobbySocket.readyState<2)sharedLobbySocket.close();});
 })();
