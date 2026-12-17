@@ -70,7 +70,7 @@
     if(m.type==='domain_closed'){if(m.playerId!==selfId)shrineVideo(false);}
     if(m.type==='domain_slash'&&m.targetId===selfId){spawnEffect(m.x,m.y,42,'#ff526c',.18);}
     if(m.type==='domain_clash_cancelled'){clearTimeout(window.__acaClashTick);hideClash();say('DOMAIN CLASH CANCELLED');}
-    if(m.type==='match_over'){const won=m.winnerId?m.winnerId===selfId:(m.winnerTeam===team&&!!team);active=false;playing=false;send({type:'leave'});showPvpResult(won,m.reason||'elimination',m.mode||pvpRoom?.mode||'1v1');}
+    if(m.type==='match_over'){const won=m.winnerId?m.winnerId===selfId:(m.winnerTeam===team&&!!team);const mode=m.mode||pvpRoom?.mode||'1v1';active=false;playing=false;send({type:'leave'});pvpRoom=null;showPvpResult(won,m.reason||'elimination',mode);}
   }
   function attachSocket(){
     const ws=socket();if(!ws||ws.__acaHooked)return;
@@ -136,7 +136,11 @@
   const gojoKeyWithDomain=window.gojoSkillKey;
   if(gojoKeyWithDomain)window.gojoSkillKey=function(k){const before=domainState;gojoKeyWithDomain(k);if(active&&k===5&&domainState&&domainState!==before){send({type:'domain_open',name:'Unlimited Void',strength:95});clearTimeout(domainStopTimer);domainStopTimer=setTimeout(()=>send({type:'domain_close'}),30000);}};
   window.returnToLobby=function(){
-    if(active){send({type:'leave'});active=false;remote.clear();selfId=null;team=null;clearTimeout(domainStopTimer);hideClash();}
+    if(active)send({type:'leave'});
+    active=false;remote.clear();remoteShots=[];selfId=null;team=null;pvpRoom=null;
+    clearTimeout(domainStopTimer);hideClash();
+    try{if(pvpSocket&&pvpSocket.readyState<2)pvpSocket.close();}catch(_){}
+    pvpSocket=null;pvpQueueMode=null;
     return originalReturn();
   };
   const NativeWebSocket=window.WebSocket;
@@ -205,7 +209,7 @@
   if(oldInteract)window.interactWorld=function(){oldInteract();if(worldInteract==='npc'){const actions=document.getElementById('interactActions');if(actions&&!actions.querySelector('[data-training-dojo]')){const b=document.createElement('button');b.dataset.trainingDojo='1';b.className='primary';b.textContent='🎯 TRAINING DOJO';b.onclick=()=>{closeWorldInteract();window.startTraining();};actions.appendChild(b);}}};
   let trainingMode=false,trainingRespawnTimer=null;
   function newTrainingBot(){return {x:Math.min(840,P.x+180),y:Math.max(50,Math.min(470,P.y)),r:23,hp:1200,max:1200,speed:0,damage:0,type:'training',cd:0,flash:0,trainingBot:true};}
-  window.startTraining=function(){trainingMode=true;active=false;remote.clear();remoteShots=[];showScreen('battle');playing=true;enemies=[];shots=[];summons=[];effects=[];spawned=0;waveTarget=Infinity;wave=0;P.x=W/2;P.y=H/2;P.hp=maxHp();P.energy=maxEnergy();P.ult=0;P.sukunaPossessed=false;P.sukunaFormTime=0;enemies.push(newTrainingBot());$('waveLabel').textContent='TRAINING · INFINITE RESPAWNS';say('TRAINING DOJO · Practice on the dummy. It respawns forever.');renderBattleUI();};
+  window.startTraining=function(){trainingMode=true;active=false;pvpRoom=null;try{if(pvpSocket&&pvpSocket.readyState<2)pvpSocket.close();}catch(_){}pvpSocket=null;remote.clear();remoteShots=[];showScreen('battle');playing=true;enemies=[];shots=[];summons=[];effects=[];spawned=0;waveTarget=Infinity;wave=0;P.x=W/2;P.y=H/2;P.hp=maxHp();P.energy=maxEnergy();P.ult=0;P.sukunaPossessed=false;P.sukunaFormTime=0;enemies.push(newTrainingBot());$('waveLabel').textContent='TRAINING · INFINITE RESPAWNS';say('TRAINING DOJO · Practice on the dummy. It respawns forever.');renderBattleUI();};
   const priorDamage=window.damageEnemy;
   if(priorDamage)window.damageEnemy=function(e,d,color){if(e&&e.trainingBot){if(e.dead)return;e.hp-=Math.max(1,d*(1+save.stats.power*.15+save.stats.magic*.1));e.flash=.12;spawnEffect(e.x,e.y,Math.max(12,d),color||'#75ddff',.22);if(e.hp<=0){e.dead=true;say('TRAINING BOT DOWN · Respawning…');clearTimeout(trainingRespawnTimer);trainingRespawnTimer=setTimeout(()=>{if(trainingMode&&playing)enemies.push(newTrainingBot());},850);}return;}return priorDamage(e,d,color);};
   const priorHitForTraining=window.hitPlayer;
@@ -242,14 +246,17 @@
   // Always start a clean survival run; stale playing/enemy state could skip wave-one setup.
   const finalStartBattle=window.startBattle;
   window.startBattle=function(){
-    if(pvpRoom)return finalStartBattle();
+    if(pvpRoom&&pvpRoom.roomId&&active)return finalStartBattle();
+    pvpRoom=null;active=false;remote.clear();remoteShots=[];
     trainingMode=false;clearTimeout(trainingRespawnTimer);
     const modal=document.getElementById('modal');if(modal)modal.classList.remove('show');
+    showScreen('battle');
     playing=false;enemies=[];shots=[];summons=[];effects=[];
-    wave=0;spawned=0;waveTarget=0;
+    wave=0;spawned=0;waveTarget=0;killsThisWave=0;
     P.x=W/2;P.y=H/2;P.hp=maxHp();P.energy=maxEnergy();P.ult=0;P.invuln=0;
     P.sukunaPossessed=false;P.sukunaFormTime=0;
-    return finalStartBattle();
+    beginWave();playing=true;renderBattleUI();
+    say('Rift entered. Survive the wave!');
   };
   window.addEventListener('beforeunload',()=>{if(active)send({type:'leave'});});
 })();
