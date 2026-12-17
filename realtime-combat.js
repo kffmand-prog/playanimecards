@@ -258,5 +258,21 @@
     beginWave();playing=true;renderBattleUI();
     say('Rift entered. Survive the wave!');
   };
+  // Keep the immersive battle layer visible after it is moved out of <main>.
+  const priorShowScreen=window.showScreen;
+  if(priorShowScreen)window.showScreen=function(id){
+    const result=priorShowScreen(id);
+    if(id==='battle'){
+      const world=document.getElementById('worldBattle'),battle=document.getElementById('battle'),arena=document.getElementById('arena');
+      if(world){world.classList.add('active');world.style.setProperty('display','block','important');world.style.setProperty('visibility','visible','important');world.style.setProperty('z-index','25','important');}
+      if(battle){battle.classList.add('show');battle.style.setProperty('display','block','important');battle.style.setProperty('visibility','visible','important');}
+      const layout=battle&&battle.querySelector('.layout'),panel=battle&&battle.querySelector('.panel');
+      if(layout)layout.style.setProperty('display','grid','important');
+      if(panel)panel.style.setProperty('display','block','important');
+      if(arena){arena.style.setProperty('display','block','important');arena.style.setProperty('visibility','visible','important');arena.style.setProperty('width','100%','important');arena.style.setProperty('height','calc(100vh - 190px)','important');arena.style.setProperty('min-height','420px','important');}
+      requestAnimationFrame(()=>{try{if(arena){arena.width=900;arena.height=520;}if(typeof draw==='function')draw();}catch(e){console.error('Battle render recovery:',e);}});
+    }
+    return result;
+  };
   window.addEventListener('beforeunload',()=>{if(active)send({type:'leave'});});
 })();
