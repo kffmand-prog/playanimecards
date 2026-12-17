@@ -53,6 +53,22 @@
   }
     function onMessage(ev){
     let m;try{m=JSON.parse(ev.data);}catch(_){return;}
+    if(m.type==='wave_state'&&pvpRoom?.mode==='wave'){
+      pvpRoom.difficulty=m.difficulty||pvpRoom.difficulty;
+      wave=Number(m.wave)||1;
+      enemies=(m.enemies||[]).map(e=>({...e,maxHp:e.maxHp||e.max,hp:e.hp,r:e.r||18,flash:e.flash||0,dead:!!e.dead,trainingBot:false}));
+      (m.players||[]).forEach(p=>{if(p.id===selfId){P.hp=p.hp;P.x=p.x;P.y=p.y;}else{const old=remote.get(p.id)||{};remote.set(p.id,{...old,...p,renderX:p.x,renderY:p.y});}});
+      const label=document.getElementById('waveLabel');if(label)label.textContent='CO-OP WAVE '+wave+' · '+String(m.difficulty||'NORMAL').toUpperCase()+' · '+(m.spawned||0)+'/'+(m.target||0);
+    }
+    if(m.type==='wave_enemy_hit'&&pvpRoom?.mode==='wave'){
+      const enemy=enemies.find(e=>e.id===m.enemyId);if(enemy){enemy.hp=m.hp;enemy.flash=.12;if(m.dead)enemies=enemies.filter(e=>e.id!==m.enemyId);}
+      if(m.attackerId===selfId)spawnEffect(m.x,m.y,22,'#ffe28a',.16);
+    }
+    if(m.type==='wave_reward'&&pvpRoom?.mode==='wave'){
+      const coins=Math.max(0,Number(m.coins)||0);save.coins=(save.coins||0)+coins;persist();if(typeof renderHUD==='function')renderHUD();say('WAVE '+m.wave+' CLEARED · +'+coins+' COINS');
+    }
+    if(m.type==='wave_cleared'&&pvpRoom?.mode==='wave')say('WAVE '+m.wave+' CLEARED · NEXT WAVE INCOMING');
+    if(m.type==='wave_over'&&pvpRoom?.mode==='wave'){playing=false;active=false;say('CO-OP WAVE ENDED · '+(m.reason==='party_defeated'?'PARTY DEFEATED':'ROOM ENDED'));}
     if(m.type==='room_state'){(m.players||[]).forEach(p=>{if(p.id!==selfId)remote.set(p.id,{...p,renderX:p.x,renderY:p.y});});}
     if(m.type==='player_state'&&m.player){const p=m.player;if(p.id===selfId){P.hp=p.hp;}else{const old=remote.get(p.id)||{};remote.set(p.id,{...old,...p});}}
     if(m.type==='player_hit'){if(m.targetId===selfId){P.hp=m.hp;P.invuln=.18;}else{const q=remote.get(m.targetId);if(q)q.hp=m.hp;}}
@@ -459,12 +475,21 @@
     if(pvpRoom?.mode==='wave'){
       const result=waveStartBattle();active=true;selfId=pvpRoom.selfId||null;team=null;remote.clear();remoteShots=[];
       showScreen('battle');playing=false;enemies=[];shots=[];summons=[];effects=[];wave=0;spawned=0;waveTarget=0;killsThisWave=0;
-      P.x=W/2;P.y=H/2;P.hp=maxHp();P.energy=maxEnergy();P.ult=0;P.invuln=0;beginWave();playing=true;
+      P.x=W/2;P.y=H/2;P.hp=maxHp();P.energy=maxEnergy();P.ult=0;P.invuln=0;enemies=[];playing=true;
       $('waveLabel').textContent='CO-OP WAVE · '+String(pvpRoom.difficulty||'normal').toUpperCase();
       wavePanel.style.display='none';return result;
     }
     return waveStartBattle();
   };
 
+  // In co-op Wave mode the server owns enemy AI and health. Keep local physics from mutating them.
+  const coopPriorUpdate=window.update;
+  window.update=function(dt){
+    const sharedWave=active&&pvpRoom?.mode==='wave';
+    const serverEnemies=sharedWave?enemies:null;
+    if(sharedWave)enemies=[];
+    coopPriorUpdate(dt);
+    if(sharedWave)enemies=serverEnemies;
+  };
   window.addEventListener('beforeunload',()=>{if(active)send({type:'leave'});if(sharedLobbySocket&&sharedLobbySocket.readyState<2)sharedLobbySocket.close();});
 })();
