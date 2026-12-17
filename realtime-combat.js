@@ -394,7 +394,7 @@
     const a=b.dataset.act;
     if(a==='attack'){const target=enemies.find(q=>!q.dead)||{x:P.x+100,y:P.y};mouse.x=target.x;mouse.y=target.y;if(typeof window.shoot==='function')window.shoot(mouse.x,mouse.y,card().damage||12,card().color||'#a9eaff');}
     else if(a==='ult')window.ultimate();
-    else if(a==='domain'){if(card().id==='gojo'){if(typeof window.gojoSkillKey==='function')window.gojoSkillKey(5);if(typeof domainState==='undefined'||!domainState)window.domain('Unlimited Void','Gojo expands Unlimited Void.',8);}else window.useSkill(4);}
+    else if(a==='domain'){if(card().id==='gojo'){if(typeof window.gojoSkillKey==='function')window.gojoSkillKey(5);if(typeof domainState==='undefined'||!domainState)window.domain('Unlimited Void','Gojo expands Unlimited Void.',8);}else if(card().id.startsWith('sukuna-')&&P.sukunaPossessed)window.domain('Malevolent Shrine','Sukuna expands Malevolent Shrine.',30);else window.useSkill(4);}
     else window.useSkill(Number(a.slice(5)));
   });
 
