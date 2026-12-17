@@ -341,24 +341,8 @@
   connectSharedLobby();
   const sharedLobbyDraw=window.drawLobby;
   if(sharedLobbyDraw)window.drawLobby=function(t){
-    try{sharedLobbyDraw(t);}catch(err){
-      // A stale lobby socket or a drawing error must never kill the lobby RAF loop.
-      console.error('Lobby draw recovered:',err);
-      try{
-        const canvas=document.getElementById('lobbyWorld'),c=canvas?.getContext('2d');
-        if(c){
-          const w=window.innerWidth,h=window.innerHeight,profile=lobbyProfile();
-          c.clearRect(0,0,w,h);
-          c.fillStyle='#07101d';c.fillRect(0,0,w,h);
-          const x=w/2+(Number(lobbyPos?.x)||0),y=h/2+(Number(lobbyPos?.y)||0);
-          c.save();c.fillStyle=profile.color;c.shadowBlur=22;c.shadowColor=profile.color;
-          c.beginPath();c.arc(x,y,19,0,Math.PI*2);c.fill();c.shadowBlur=0;
-          c.fillStyle='#07101c';c.font='bold 12px system-ui';c.textAlign='center';c.fillText(profile.initials||'P',x,y+4);
-          c.fillStyle='#fff';c.font='bold 13px system-ui';c.fillText((profile.name||'PLAYER').toUpperCase(),x,y-29);c.restore();
-        }
-      }catch(fallbackError){console.error('Lobby fallback draw failed:',fallbackError);}
-    }
-    if(sharedLobbySocket&&sharedLobbySocket.readyState===WebSocket.OPEN&&performance.now()-(window.__acaSharedLobbyAt||0)>100){
+    sharedLobbyDraw(t);
+    if(sharedLobbySocket&&sharedLobbySocket.readyState===WebSocket.OPEN&&performance.now()-(window.__acaSharedLobbyAt||0)>250){
       window.__acaSharedLobbyAt=performance.now();
       try{sharedLobbySocket.send(JSON.stringify({type:'lobby_move',...lobbyProfile()}));}
       catch(err){console.warn('Lobby position sync paused:',err);}
