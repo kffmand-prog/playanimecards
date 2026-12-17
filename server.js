@@ -7,7 +7,7 @@ const { randomUUID } = require('crypto');
 const PORT = Number(process.env.PORT || 3000), ROOT = __dirname;
 const queues = { '1v1': [], '2v2': [] };
 let ffaRoom = null;
-const clients = new Map(), rooms = new Map(), lobbyPlayers = new Map();
+const clients = new Map(), rooms = new Map(), lobbyPlayers = new Map(), waveRooms = new Map();
 const send = (ws, data) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data)); };
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Number(n) || 0));
 const publicPlayer = p => ({ id:p.id, name:p.name, level:p.level, character:p.character, color:p.color, x:p.x, y:p.y, hp:p.hp, maxHp:p.maxHp, alive:p.alive, team:p.team });
@@ -192,6 +192,25 @@ wss.on('connection',ws=>{
       p.maxHp=clamp(m.maxHp,80,500)||110; p.hp=p.maxHp;
       if (mode==='ffa') { joinFfa(p); return; }
       queues[mode].push(p); queues[mode].forEach(q=>send(q.ws,{type:'queued',mode,players:queues[mode].length})); tryMatch(mode);
+    } else if(m.type==='wave_host') {
+      if(p.roomId)return send(ws,{type:'error',message:'Leave your current match first.'});
+      const id=randomUUID().slice(0,6).toUpperCase(), maxPlayers=clamp(m.maxPlayers,1,5)||5;
+      const room={id,mode:'wave',hostId:p.id,maxPlayers,difficulty:['easy','normal','hard','nightmare'].includes(m.difficulty)?m.difficulty:'normal',players:new Map(),createdAt:Date.now(),finished:false};
+      p.name=String(m.name||'Player').slice(0,24);p.character=String(m.character||'').slice(0,32);p.color=/^#[0-9a-f]{6}$/i.test(m.color||'')?m.color:p.color;p.maxHp=clamp(m.maxHp,80,500)||110;p.hp=p.maxHp;p.roomId=id;p.mode='wave';p.team=null;p.alive=true;p.x=450;p.y=260;room.players.set(p.id,p);waveRooms.set(id,room);rooms.set(id,room);
+      send(ws,{type:'wave_room_created',roomId:id,maxPlayers,difficulty:room.difficulty,players:1});
+    } else if(m.type==='wave_join') {
+      const room=waveRooms.get(String(m.roomId||'').toUpperCase());
+      if(!room||room.started||room.players.size>=room.maxPlayers)return send(ws,{type:'error',message:'Wave room is unavailable or full.'});
+      if(p.roomId)return send(ws,{type:'error',message:'Leave your current match first.'});
+      p.name=String(m.name||'Player').slice(0,24);p.character=String(m.character||'').slice(0,32);p.color=/^#[0-9a-f]{6}$/i.test(m.color||'')?m.color:p.color;p.maxHp=clamp(m.maxHp,80,500)||110;p.hp=p.maxHp;p.roomId=room.id;p.mode='wave';p.team=null;p.alive=true;p.x=450;p.y=260;room.players.set(p.id,p);
+      for(const q of room.players.values())send(q.ws,{type:'wave_lobby_update',roomId:room.id,hostId:room.hostId,maxPlayers:room.maxPlayers,difficulty:room.difficulty,players:[...room.players.values()].map(publicPlayer)});
+    } else if(m.type==='wave_start') {
+      const room=waveRooms.get(String(m.roomId||'').toUpperCase());
+      if(!room||room.hostId!==p.id||room.started)return send(ws,{type:'error',message:'Only the host can start this Wave.'});
+      room.started=true;
+      for(const [i,q] of [...room.players.values()].entries()){q.alive=true;q.hp=q.maxHp;q.x=450+(i%2?80:-80);q.y=260+(i%3)*35;send(q.ws,{type:'matched',mode:'wave',roomId:room.id,selfId:q.id,team:null,difficulty:room.difficulty,players:[...room.players.values()].map(publicPlayer)});}
+    } else if(m.type==='wave_list') {
+      send(ws,{type:'wave_rooms',rooms:[...waveRooms.values()].filter(r=>!r.started&&r.players.size<r.maxPlayers).map(r=>({roomId:r.id,players:r.players.size,maxPlayers:r.maxPlayers,difficulty:r.difficulty}))});
     } else if(m.type==='state') {
       if(!p.roomId)return;
       const room=rooms.get(p.roomId); if(!room||room.finished)return;
@@ -216,11 +235,11 @@ wss.on('connection',ws=>{
     } else if(m.type==='leave') {
       removeFromQueues(ws);
       const room=rooms.get(p.roomId);
-      if(room){room.players.delete(p.id);broadcastRoom(room,{type:'player_left',playerId:p.id});if(!room.finished&&room.mode==='1v1'&&room.players.size===1){const survivor=[...room.players.values()][0];finishRoom(room,survivor.id,'opponent_left');}if(room.players.size===0){rooms.delete(room.id);if(ffaRoom===room)ffaRoom=null;}}
+      if(room){room.players.delete(p.id);broadcastRoom(room,{type:'player_left',playerId:p.id});if(!room.finished&&room.mode==='1v1'&&room.players.size===1){const survivor=[...room.players.values()][0];finishRoom(room,survivor.id,'opponent_left');}if(room.players.size===0){rooms.delete(room.id);if(ffaRoom===room)ffaRoom=null;if(room.mode==='wave')waveRooms.delete(room.id);}}
       p.roomId=null;p.mode=null;
     }
   });
-  const cleanup=()=>{removeFromQueues(ws);if(lobbyPlayers.delete(p.id))for(const q of lobbyPlayers.values())send(q.ws,{type:'lobby_leave',id:p.id});const room=rooms.get(p.roomId);if(room){room.players.delete(p.id);broadcastRoom(room,{type:'player_left',playerId:p.id});if(!room.finished&&room.mode==='1v1'&&room.players.size===1){const survivor=[...room.players.values()][0];finishRoom(room,survivor.id,'opponent_left');}if(room.players.size===0){rooms.delete(room.id);if(ffaRoom===room)ffaRoom=null;}}clients.delete(ws);};
+  const cleanup=()=>{removeFromQueues(ws);if(lobbyPlayers.delete(p.id))for(const q of lobbyPlayers.values())send(q.ws,{type:'lobby_leave',id:p.id});const room=rooms.get(p.roomId);if(room){room.players.delete(p.id);broadcastRoom(room,{type:'player_left',playerId:p.id});if(!room.finished&&room.mode==='1v1'&&room.players.size===1){const survivor=[...room.players.values()][0];finishRoom(room,survivor.id,'opponent_left');}if(room.players.size===0){rooms.delete(room.id);if(ffaRoom===room)ffaRoom=null;if(room.mode==='wave')waveRooms.delete(room.id);}}clients.delete(ws);};
   ws.on('close',cleanup); ws.on('error',cleanup);
 });
 server.listen(PORT,'0.0.0.0',()=>console.log('Anime Card Arena realtime server listening on '+PORT));
