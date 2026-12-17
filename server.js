@@ -120,7 +120,7 @@ function handleAttack(room,p,m) {
   const x=clamp(m.x,0,900), y=clamp(m.y,0,520);
   const target=findAimTarget(room,p,x,y,52);
   if(target) applyDamage(room,p,target,clamp(m.damage,5,22));
-  broadcastRoom(room,{type:'attack_fx',playerId:p.id,x:p.x,y:p.y,aimX:x,aimY:y,kind:'basic',color:p.color,at:now},p.ws);
+  broadcastRoom(room,{type:'attack_fx',playerId:p.id,x:p.x,y:p.y,aimX:x,aimY:y,kind:m.kind==='black_flash'?'black_flash':'basic',color:p.color,at:now},p.ws);
 }
 function handleAbility(room,p,m) {
   const now=Date.now(); if(now-p.lastAbility<450 || !p.alive) return; p.lastAbility=now;
