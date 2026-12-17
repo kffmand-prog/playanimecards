@@ -3,12 +3,13 @@
   if (window.__acaRealtimeInstalled) return;
   window.__acaRealtimeInstalled = true;
   if(!window.PVP_SERVER_URL) window.PVP_SERVER_URL=(location.protocol==='https:'?'wss://':'ws://')+location.host;
-  let active=false, selfId=null, team=null, lastState=0, remote=new Map(), messageHook=null, sukunaVideo=null, sukunaVoice=null, judasAudio=null, clashOverlay=null, domainStopTimer=null;
+  let active=false, selfId=null, team=null, lastState=0, remote=new Map(), remoteShots=[], messageHook=null, sukunaVideo=null, sukunaVoice=null, judasAudio=null, clashOverlay=null, domainStopTimer=null;
   const originalStartBattle=window.startBattle, originalReturn=window.returnToLobby;
   const originalUpdate=window.update, originalDraw=window.draw, originalShoot=window.shoot;
   const socket=()=>{try{return pvpSocket && pvpSocket.readyState===1 ? pvpSocket : null;}catch(_){return null;}};
   const send=(data)=>{const ws=socket();if(ws)ws.send(JSON.stringify(data));};
   const maxHp=()=>card().hp+save.stats.vitality*10;
+  function drawRemoteShots(){const now=performance.now();remoteShots=remoteShots.filter(s=>now-s.at<s.life);for(const s of remoteShots){const t=Math.min(1,(now-s.at)/s.life),x=s.x+(s.aimX-s.x)*t,y=s.y+(s.aimY-s.y)*t;ctx.save();ctx.strokeStyle=s.color;ctx.fillStyle=s.color;ctx.shadowBlur=18;ctx.shadowColor=s.color;ctx.lineWidth=s.kind==='basic'?4:8;ctx.beginPath();ctx.moveTo(x-(s.aimX-s.x)*.035,y-(s.aimY-s.y)*.035);ctx.lineTo(x,y);ctx.stroke();ctx.beginPath();ctx.arc(x,y,s.kind==='basic'?5:9,0,Math.PI*2);ctx.fill();ctx.restore();}}
   function drawRemote(){
     for(const p of remote.values()){
       if(!p.alive)continue;
@@ -52,7 +53,7 @@
     if(m.type==='player_hit'&&m.targetId===selfId){P.hp=m.hp;P.invuln=.18;if(P.hp<=0){playing=false;say('YOU WERE DEFEATED · Match over.');}}
     if(m.type==='player_down'){const p=remote.get(m.playerId);if(p)p.alive=false;if(m.playerId===selfId){playing=false;say('YOU WERE DEFEATED.');}}
     if(m.type==='player_left'){remote.delete(m.playerId);say('A player left the match.');}
-    if(m.type==='attack_fx'&&m.playerId!==selfId){spawnEffect(m.aimX,m.aimY,28,m.color||'#ff7896',.22);}
+    if(m.type==='attack_fx'&&m.playerId!==selfId){remoteShots.push({x:Number(m.x)||0,y:Number(m.y)||0,aimX:Number(m.aimX)||0,aimY:Number(m.aimY)||0,color:m.color||'#ff7896',kind:m.kind||'basic',at:performance.now(),life:m.kind==='basic'?360:520});}
     if(m.type==='domain_opened'){
       if(m.playerId!==selfId){if(/sukuna|shrine/i.test(m.name||'')){playSukunaVoice();shrineVideo(true);}else if(/void/i.test(m.name||'')){playGojoVoiceRemote();}say((m.name||'Domain')+' opened by an opponent!');}
     }
@@ -71,7 +72,7 @@
   }
   window.startBattle=function(){
     if(!pvpRoom)return originalStartBattle();
-    active=true;selfId=pvpRoom.selfId||null;team=pvpRoom.team||null;remote.clear();
+    active=true;selfId=pvpRoom.selfId||null;team=pvpRoom.team||null;remote.clear();remoteShots=[];
     showScreen('battle');playing=true;enemies=[];shots=[];summons=[];effects=[];
     P.x=team==='A'?190:team==='B'?710:450;P.y=260;P.hp=maxHp();P.energy=maxEnergy();P.ult=0;P.invuln=0;
     waveTarget=1;spawned=0;$('waveLabel').textContent='PVP · '+String(pvpRoom.mode||'FFA').toUpperCase();
@@ -90,7 +91,7 @@
     }
     $('waveLabel').textContent='PVP · '+String(pvpRoom?.mode||'FFA').toUpperCase();
   };
-  window.draw=function(){originalDraw();if(active)drawRemote();};
+  window.draw=function(){originalDraw();if(active){drawRemoteShots();drawRemote();}};
   window.shoot=function(x,y,d=10,color='#a9eaff',speed=430,r=5){
     const result=originalShoot(x,y,d,color,speed,r);
     if(active&&mouseDown)send({type:'attack',x,y,damage:Math.min(22,d)});
