@@ -111,7 +111,7 @@ function handleAttack(room,p,m) {
   if(Math.hypot(x-p.x,y-p.y)>620) return;
   const target=findAimTarget(room,p,x,y,52);
   if(target) applyDamage(room,p,target,clamp(m.damage,5,22));
-  broadcastRoom(room,{type:'attack_fx',playerId:p.id,x:p.x,y:p.y,aimX:x,aimY:y,kind:'basic',color:p.color},p.ws);
+  broadcastRoom(room,{type:'attack_fx',playerId:p.id,x:p.x,y:p.y,aimX:x,aimY:y,kind:'basic',color:p.color,at:now},p.ws);
 }
 function handleAbility(room,p,m) {
   const now=Date.now(); if(now-p.lastAbility<450 || !p.alive) return; p.lastAbility=now;
