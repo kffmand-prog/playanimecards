@@ -119,7 +119,7 @@ function handleAbility(room,p,m) {
   const definitions={
     gojo_1:{radius:185,damage:26},gojo_3:{radius:210,damage:46},gojo_4:{radius:100,damage:78},
     gojo_5:{radius:420,damage:34},skill_0:{radius:155,damage:26},skill_1:{radius:185,damage:32},
-    skill_2:{radius:330,damage:38},domain:{radius:420,damage:42},ultimate:{radius:360,damage:62},rct:{radius:0,damage:0}
+    skill_2:{radius:330,damage:38},skill_3:{radius:260,damage:44},skill_4:{radius:420,damage:52},domain:{radius:420,damage:42},ultimate:{radius:360,damage:62},rct:{radius:0,damage:0}
   };
   const def=definitions[kind]||definitions.skill_0;
   if(kind==='rct') { p.hp=Math.min(p.maxHp,p.hp+Math.min(30,p.maxHp-p.hp)); broadcastRoom(room,{type:'player_state',player:publicPlayer(p)}); return; }
