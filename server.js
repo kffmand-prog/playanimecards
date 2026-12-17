@@ -127,22 +127,40 @@ function handleAbility(room,p,m) {
   targets.forEach(t=>applyDamage(room,p,t,def.damage));
   broadcastRoom(room,{type:'attack_fx',playerId:p.id,x:p.x,y:p.y,aimX:cx,aimY:cy,kind,color:p.color},p.ws);
 }
+function domainKind(player, domain) {
+  const character=String(player.character||'').toLowerCase(), name=String(domain?.name||'').toLowerCase();
+  if(character==='gojo'||/unlimited void/.test(name)) return 'gojo';
+  if(character.includes('sukuna')||/malevolent shrine|sukuna/.test(name)) return 'sukuna';
+  return 'other';
+}
 function handleDomain(room,p,m) {
-  if(!p.alive) return;
-  const now=Date.now(); p.domain={at:now,strength:clamp(m.strength,1,999),name:String(m.name||'Domain').slice(0,40)};
-  broadcastRoom(room,{type:'domain_opened',playerId:p.id,name:p.domain.name,at:now});
-  const other=[...room.players.values()].find(q=>q.id!==p.id&&q.alive&&q.domain&&Math.abs(now-q.domain.at)<=3000);
-  if(other && !room.clashTimer) {
-    broadcastRoom(room,{type:'domain_clash_start',playerA:p.id,playerB:other.id,endsAt:now+3000});
+  if(!p.alive)return;
+  const now=Date.now();
+  p.domain={at:now,strength:clamp(m.strength,1,999),name:String(m.name||'Domain').slice(0,40),kind:domainKind(p,{name:m.name})};
+  broadcastRoom(room,{type:'domain_opened',playerId:p.id,name:p.domain.name,at:now,kind:p.domain.kind});
+  if(!room.domainTick)room.domainTick=setInterval(()=>{
+    for(const caster of room.players.values()){
+      if(!caster.alive||!caster.domain||caster.domain.kind!=='sukuna')continue;
+      for(const target of room.players.values()){
+        if(target.id===caster.id||!target.alive||!enemiesOf(room,caster,target)||Math.hypot(target.x-caster.x,target.y-caster.y)>460)continue;
+        if(String(target.character||'').toLowerCase()==='gojo'){
+          target.hp=Math.min(target.maxHp,target.hp+5);
+          broadcastRoom(room,{type:'player_state',player:publicPlayer(target)});
+        }else applyDamage(room,caster,target,8);
+        broadcastRoom(room,{type:'domain_slash',casterId:caster.id,targetId:target.id,x:target.x,y:target.y});
+      }
+    }
+    if(![...room.players.values()].some(q=>q.domain)){clearInterval(room.domainTick);room.domainTick=null;}
+  },600);
+  const other=[...room.players.values()].find(q=>q.id!==p.id&&q.alive&&q.domain&&Math.abs(now-q.domain.at)<=3000&&((p.domain.kind==='gojo'&&q.domain.kind==='sukuna')||(p.domain.kind==='sukuna'&&q.domain.kind==='gojo')));
+  if(other&&!room.clashTimer){
+    const gojo=p.domain.kind==='gojo'?p:other,sukuna=p.domain.kind==='sukuna'?p:other;
+    broadcastRoom(room,{type:'domain_clash_start',playerA:gojo.id,playerB:sukuna.id,gojoName:gojo.domain.name,sukunaName:sukuna.domain.name,endsAt:now+3000});
     room.clashTimer=setTimeout(()=>{
-      const a=p.domain,b=other.domain;
-      if(!a||!b){room.clashTimer=null;return;}
-      const winner=a.strength===b.strength?(Math.random()<.5?p:other):(a.strength>b.strength?p:other);
-      const loser=winner===p?other:p;
-      broadcastRoom(room,{type:'domain_clash',winnerId:winner.id,loserId:loser.id});
-      applyDamage(room,winner,loser,loser.hp);
-      room.clashTimer=null;
-      p.domain=null; other.domain=null;
+      if(!gojo.domain||!sukuna.domain){room.clashTimer=null;return;}
+      broadcastRoom(room,{type:'domain_clash',winnerId:gojo.id,loserId:sukuna.id});
+      applyDamage(room,gojo,sukuna,Math.min(sukuna.hp,65));
+      gojo.domain=null;sukuna.domain=null;room.clashTimer=null;
     },3000);
   }
 }
@@ -178,6 +196,7 @@ wss.on('connection',ws=>{
       const room=rooms.get(p.roomId);
       if(room&&p.domain){
         p.domain=null;
+        if(room.domainTick&&![...room.players.values()].some(q=>q.domain)){clearInterval(room.domainTick);room.domainTick=null;}
         if(room.clashTimer){clearTimeout(room.clashTimer);room.clashTimer=null;broadcastRoom(room,{type:'domain_clash_cancelled'});}
         broadcastRoom(room,{type:'domain_closed',playerId:p.id});
       }
