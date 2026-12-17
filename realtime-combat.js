@@ -25,7 +25,7 @@
     }
   }
   const sukunaMp3='/domain-expansion-sukuna.mp3';
-  const judasMp3='/GOJO%20VS%20SUKUNA%20FULL%20FIGHT%20AMV%20%2B%20ENDING%20SCENE%204K%20%20LADY%20GAGA%20-%20JUDAS%20-LUCIFERDEVV.mp3';
+  const judasMp3='/'+encodeURIComponent('GOJO VS SUKUNA FULL FIGHT AMV + ENDING SCENE 4K  LADY GAGA - JUDAS - LuciferDevV.mp3');
   const shrineMp4='/rapidsave.com_malevolent_shrine_made_in_blender-h13btifawfwc1.mp4';
   function playSukunaVoice(){try{if(!sukunaVoice)sukunaVoice=new Audio(sukunaMp3);sukunaVoice.currentTime=0;sukunaVoice.play().catch(()=>{});}catch(_){}}
   function playGojoVoiceRemote(){try{const a=document.getElementById('gojoVoice');if(a){a.currentTime=0;a.play().catch(()=>{});}}catch(_){}}
@@ -43,7 +43,8 @@
     if(!clashOverlay){clashOverlay=document.createElement('div');Object.assign(clashOverlay.style,{position:'fixed',inset:'0',zIndex:'10001',display:'none',alignItems:'center',justifyContent:'center',flexDirection:'column',background:'radial-gradient(circle,#321018bb,#02030eee)',color:'#fff',font:'900 clamp(24px,5vw,64px) system-ui',letterSpacing:'.12em',textAlign:'center',textShadow:'0 0 25px #ff334f'});document.body.appendChild(clashOverlay);}
     clashOverlay.textContent=text;clashOverlay.style.display='flex';
   }
-  function hideClash(){if(clashOverlay)clashOverlay.style.display='none';if(judasAudio){judasAudio.pause();judasAudio.currentTime=0;}shrineVideo(false);}
+  function hideClash(){if(clashOverlay)clashOverlay.style.display='none';if(judasAudio){judasAudio.pause();judasAudio.currentTime=0;}shrineVideo(false);try{const v=document.getElementById('gojoDomainVideo');if(v){v.pause();v.classList.remove('active');}const rings=document.getElementById('gojoDomainRings');if(rings)rings.classList.remove('active');}catch(_){}}
+
   function onMessage(ev){
     let m;try{m=JSON.parse(ev.data);}catch(_){return;}
     if(m.type==='room_state'){(m.players||[]).forEach(p=>{if(p.id!==selfId)remote.set(p.id,{...p,renderX:p.x,renderY:p.y});});}
@@ -61,6 +62,7 @@
     }
     if(m.type==='domain_clash'){clearTimeout(window.__acaClashTick);hideClash();say('DOMAIN CLASH · '+(m.winnerId===selfId?'YOUR DOMAIN PREVAILED':'YOUR DOMAIN SHATTERED'));}
     if(m.type==='domain_closed'){if(m.playerId!==selfId)shrineVideo(false);}
+    if(m.type==='domain_clash_cancelled'){clearTimeout(window.__acaClashTick);hideClash();say('DOMAIN CLASH CANCELLED');}
     if(m.type==='match_over'){active=false;playing=false;say(m.winnerTeam===team&&team?'YOUR TEAM WINS!':'MATCH OVER · '+(m.reason||'round ended'));}
   }
   function attachSocket(){
@@ -97,7 +99,7 @@
   const originalUseSkill=window.useSkill;
   if(originalUseSkill)window.useSkill=function(i){
     const before=P.energy;originalUseSkill(i);
-    if(active&&P.energy<before)send({type:'ability',kind:i===2?'skill_2':('skill_'+i),x:mouse.x,y:mouse.y});
+    if(active&&card().id!=='gojo'&&P.energy<before)send({type:'ability',kind:i===2?'skill_2':('skill_'+i),x:mouse.x,y:mouse.y});
   };
   const originalGojo=window.gojoSkillKey;
   if(originalGojo)window.gojoSkillKey=function(k){
