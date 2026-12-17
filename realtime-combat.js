@@ -129,7 +129,7 @@
     const now=performance.now();
     if(now-lastState>50){lastState=now;send({type:'state',x:P.x,y:P.y,hp:P.hp});}
     for(const p of remote.values()){
-      p.renderX+=(p.x-p.renderX)*Math.min(1,dt*14);
+      p.renderX+=(p.x-p.renderX)*Math.min(1,dt*26);
       p.renderY+=(p.y-p.renderY)*Math.min(1,dt*14);
     }
     $('waveLabel').textContent='PVP · '+String(pvpRoom?.mode||'FFA').toUpperCase();
