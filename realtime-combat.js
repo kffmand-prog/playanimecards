@@ -3,7 +3,7 @@
   if (window.__acaRealtimeInstalled) return;
   window.__acaRealtimeInstalled = true;
   if(!window.PVP_SERVER_URL) window.PVP_SERVER_URL=(location.protocol==='https:'?'wss://':'ws://')+location.host;
-  let active=false, selfId=null, team=null, lastState=0, remote=new Map(), messageHook=null;
+  let active=false, selfId=null, team=null, lastState=0, remote=new Map(), messageHook=null, sukunaVideo=null, sukunaVoice=null, judasAudio=null, clashOverlay=null, domainStopTimer=null;
   const originalStartBattle=window.startBattle, originalReturn=window.returnToLobby;
   const originalUpdate=window.update, originalDraw=window.draw, originalShoot=window.shoot;
   const socket=()=>{try{return pvpSocket && pvpSocket.readyState===1 ? pvpSocket : null;}catch(_){return null;}};
@@ -24,6 +24,26 @@
       ctx.restore();
     }
   }
+  const sukunaMp3='/domain-expansion-sukuna.mp3';
+  const judasMp3='/GOJO%20VS%20SUKUNA%20FULL%20FIGHT%20AMV%20%2B%20ENDING%20SCENE%204K%20%20LADY%20GAGA%20-%20JUDAS%20-LUCIFERDEVV.mp3';
+  const shrineMp4='/rapidsave.com_malevolent_shrine_made_in_blender-h13btifawfwc1.mp4';
+  function playSukunaVoice(){try{if(!sukunaVoice)sukunaVoice=new Audio(sukunaMp3);sukunaVoice.currentTime=0;sukunaVoice.play().catch(()=>{});}catch(_){}}
+  function playGojoVoiceRemote(){try{const a=document.getElementById('gojoVoice');if(a){a.currentTime=0;a.play().catch(()=>{});}}catch(_){}}
+  function shrineVideo(on){
+    if(!sukunaVideo){
+      sukunaVideo=document.createElement('video');sukunaVideo.src=shrineMp4;sukunaVideo.playsInline=true;sukunaVideo.preload='auto';sukunaVideo.muted=true;
+      Object.assign(sukunaVideo.style,{position:'fixed',inset:'0',width:'100vw',height:'100vh',objectFit:'cover',zIndex:'10000',display:'none',pointerEvents:'none',background:'#05030a'});
+      sukunaVideo.onended=()=>{try{sukunaVideo.pause();sukunaVideo.currentTime=Math.max(0,sukunaVideo.duration-.05);}catch(_){}};
+      document.body.appendChild(sukunaVideo);
+    }
+    if(on){sukunaVideo.style.display='block';sukunaVideo.currentTime=0;sukunaVideo.play().catch(()=>{});}
+    else{sukunaVideo.pause();sukunaVideo.style.display='none';}
+  }
+  function showClash(text){
+    if(!clashOverlay){clashOverlay=document.createElement('div');Object.assign(clashOverlay.style,{position:'fixed',inset:'0',zIndex:'10001',display:'none',alignItems:'center',justifyContent:'center',flexDirection:'column',background:'radial-gradient(circle,#321018bb,#02030eee)',color:'#fff',font:'900 clamp(24px,5vw,64px) system-ui',letterSpacing:'.12em',textAlign:'center',textShadow:'0 0 25px #ff334f'});document.body.appendChild(clashOverlay);}
+    clashOverlay.textContent=text;clashOverlay.style.display='flex';
+  }
+  function hideClash(){if(clashOverlay)clashOverlay.style.display='none';if(judasAudio){judasAudio.pause();judasAudio.currentTime=0;}shrineVideo(false);}
   function onMessage(ev){
     let m;try{m=JSON.parse(ev.data);}catch(_){return;}
     if(m.type==='room_state'){(m.players||[]).forEach(p=>{if(p.id!==selfId)remote.set(p.id,{...p,renderX:p.x,renderY:p.y});});}
@@ -32,8 +52,15 @@
     if(m.type==='player_down'){const p=remote.get(m.playerId);if(p)p.alive=false;if(m.playerId===selfId){playing=false;say('YOU WERE DEFEATED.');}}
     if(m.type==='player_left'){remote.delete(m.playerId);say('A player left the match.');}
     if(m.type==='attack_fx'&&m.playerId!==selfId){spawnEffect(m.aimX,m.aimY,28,m.color||'#ff7896',.22);}
-    if(m.type==='domain_opened'&&m.playerId!==selfId){say((m.name||'Domain')+' opened by an opponent!');}
-    if(m.type==='domain_clash'){say('DOMAIN CLASH · '+(m.winnerId===selfId?'YOUR DOMAIN PREVAILED':'YOUR DOMAIN SHATTERED'));}
+    if(m.type==='domain_opened'){
+      if(m.playerId!==selfId){if(/sukuna|shrine/i.test(m.name||'')){playSukunaVoice();shrineVideo(true);}else if(/void/i.test(m.name||'')){playGojoVoiceRemote();}say((m.name||'Domain')+' opened by an opponent!');}
+    }
+    if(m.type==='domain_clash_start'){
+      try{if(!judasAudio)judasAudio=new Audio(judasMp3);judasAudio.currentTime=0;judasAudio.loop=true;judasAudio.play().catch(()=>{});}catch(_){}
+      showClash('DOMAIN CLASH · 3');let count=3;const tick=()=>{if(count>1){count--;showClash('DOMAIN CLASH · '+count);window.__acaClashTick=setTimeout(tick,1000);}};window.__acaClashTick=setTimeout(tick,1000);
+    }
+    if(m.type==='domain_clash'){clearTimeout(window.__acaClashTick);hideClash();say('DOMAIN CLASH · '+(m.winnerId===selfId?'YOUR DOMAIN PREVAILED':'YOUR DOMAIN SHATTERED'));}
+    if(m.type==='domain_closed'){if(m.playerId!==selfId)shrineVideo(false);}
     if(m.type==='match_over'){active=false;playing=false;say(m.winnerTeam===team&&team?'YOUR TEAM WINS!':'MATCH OVER · '+(m.reason||'round ended'));}
   }
   function attachSocket(){
@@ -85,15 +112,19 @@
   const originalDomain=window.domain;
   if(originalDomain)window.domain=function(name,desc,duration){
     originalDomain(name,desc,duration);
-    if(active)send({type:'domain_open',name,strength:card().id==='gojo'?95:card().id==='sukuna'?100:70});
+    if(active){
+      if(/sukuna|shrine/i.test(name||'')){playSukunaVoice();shrineVideo(true);}
+      send({type:'domain_open',name,strength:card().id==='gojo'?95:card().id==='sukuna'?100:70});
+      clearTimeout(domainStopTimer);domainStopTimer=setTimeout(()=>{send({type:'domain_close'});shrineVideo(false);},Math.max(4,Number(duration)||6)*1000);
+    }
   };
   const originalActivate=window.activateGojoDomain;
   if(originalActivate)window.activateGojoDomain=function(){
     originalActivate();
-    if(active)send({type:'domain_open',name:'Unlimited Void',strength:95});
+    if(active){send({type:'domain_open',name:'Unlimited Void',strength:95});clearTimeout(domainStopTimer);domainStopTimer=setTimeout(()=>send({type:'domain_close'}),30000);}
   };
   window.returnToLobby=function(){
-    if(active){send({type:'leave'});active=false;remote.clear();selfId=null;team=null;}
+    if(active){send({type:'leave'});active=false;remote.clear();selfId=null;team=null;clearTimeout(domainStopTimer);hideClash();}
     return originalReturn();
   };
   const NativeWebSocket=window.WebSocket;
